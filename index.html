@@ -85,6 +85,15 @@ button{font:inherit;color:inherit}
 .seg.one button{padding:0 6px;flex:1 1 0}
 
 .hint{margin:0 4px;font-size:12px;line-height:1.45;color:var(--mute)}
+.tiles{display:flex;flex-direction:column;gap:8px}
+.tiles>.clab{margin:0 2px}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:64px;padding:11px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.tile b{font-size:14px;font-weight:600}
+.tile small{font-size:11.5px;line-height:1.35;color:var(--mute)}
+.tile:hover{border-color:var(--fillc)}
+.tile[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex}
@@ -352,6 +361,11 @@ const UI = (() => {
     inp.addEventListener('input', () => { upd(); o.onInput(parseFloat(inp.value)); });
     upd(); parent.appendChild(el); return el;
   }
+  function tiles(parent, label, opts, value, onPick) {
+    const el = h(`<div class="tiles" role="group" aria-label="${label}"><span class="clab">${label}</span><div class="tgrid">${opts.map(([k, t, d]) => `<button type="button" class="tile" data-k="${k}" aria-pressed="${k === value}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>`);
+    el.addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (!b) return; el.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
+    parent.appendChild(el); return el;
+  }
   function seg(parent, opts, value, onPick) {
     const el = h(`<div class="seg" role="group">${opts.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === value}">${l}</button>`).join('')}</div>`);
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
@@ -410,7 +424,7 @@ const UI = (() => {
   const TSW = ['#ffffff', '#f0e6d5', '#d9c49a', '#c9a04e', '#be1a32', '#8f1d24', '#2e4a30', '#161c36'];
   const BSW = ['#8f1d24', '#be1a32', '#5a1014', '#f0e6d5', '#adc6e4', '#2e4a30', '#161c36'];
   const TRACE = [['cols', '해상도', 16, 160, 1, '칸'], ['threshold', '밝기 기준', 10, 250, 1, ''], ['contrast', '대비', -60, 150, 5, '%'], ['sharpen', '선명하게', 0, 100, 5, ''], ['smooth', '부드럽게', 0, 3, 1, ''], ['clean', '잡티 정리', 0, 4, 1, '']];
-  const METHOD = [['auto', '자동'], ['subject', '피사체'], ['local', '디테일'], ['tone', '밝기']];
+  const METHOD = [['auto', '자동', '알아서 기준 찾기'], ['subject', '피사체', '배경과 다른 부분만'], ['local', '디테일', '어두운 무늬까지'], ['tone', '밝기', '슬라이더 그대로']];
   const EDGE = ['edge', '윤곽 민감도', 0, 100, 1, ''];
   const THREAD = [['weight', '실 굵기', 0.6, 4, 0.1, ''], ['depth', '입체감', 0, 3, 0.5, '']];
   const BLEND = [['none', '원본'], ['multiply', '곱하기'], ['overlay', '오버레이'], ['soft-light', '소프트'], ['screen', '스크린']];
@@ -431,7 +445,7 @@ const UI = (() => {
     const caps = [['left:16px;top:14px', 'Cross-stitch<br>studio'], ['right:16px;top:14px;text-align:right', `${W} × ${H}<br>${count.toLocaleString()} stitches`], ['left:16px;bottom:14px', `${esc(S.texture)} thread<br>${esc(S.cloth)} cloth`], ['right:16px;bottom:14px;text-align:right', `${esc(S.thread)}<br>on ${esc(S.bg)}`]];
     caps.forEach(([st, t]) => { const c = h(`<span class="cap" aria-hidden="true" style="${st}">${t}</span>`); stage.appendChild(c); });
   }
-  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
+  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
 })();
 
 {
@@ -440,9 +454,8 @@ const stage = $('stage');
 const E = StitchEngine($('cv'), (info) => UI.overlay(stage, info));
 const S = E.S;
 UI.dropzone($('s-img'), { title: '이미지를 끌어다 놓거나 눌러서 고르기', hint: 'JPG · PNG · WEBP · 흑백 실루엣이 가장 잘 나와요', onFile: (f, cb) => E.loadFile(f, cb), onClear: () => E.resetImage() });
-const HINT = { auto: '밝기를 자동으로 늘리고 가장 잘 나뉘는 기준을 찾아요.', subject: '가장자리 배경색과 다른 부분을 피사체로 따요. 대비가 낮은 사진에 좋아요.', local: '주변보다 어두운 곳을 따서 무늬·디테일이 살아나요.', tone: '밝기 기준 슬라이더 그대로 나눠요.' };
 const trace = $('s-trace');
-const mh = document.createElement('p'); mh.className = 'hint'; UI.seg(trace, UI.METHOD, S.method, (k) => { E.set('method', k); mh.textContent = HINT[k]; }); mh.textContent = HINT[S.method]; trace.appendChild(mh);
+UI.tiles(trace, '따는 방식', UI.METHOD, S.method, (k) => E.set('method', k));
 UI.seg(trace, UI.MODES, S.mode, (k) => { E.set('mode', k); buildTrace(); });
 const tbox = document.createElement('div'); tbox.className = 'sec'; trace.appendChild(tbox);
 function buildTrace() {
