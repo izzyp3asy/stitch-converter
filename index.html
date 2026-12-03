@@ -102,12 +102,9 @@ button{font:inherit;color:inherit}
 .bgc .pb{display:none}
 .bgc.isgrad .pa,.bgc.isgrad .pb{display:block;width:30px}
 .bgc.isgrad .pa{border-radius:12px 4px 4px 12px}.bgc.isgrad .pb{border-radius:4px 12px 12px 4px}
-.bgc.isgrad .pickbig input{pointer-events:none}
-.bgc .ib{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 .picks{position:relative}
 .bgc button.pickbig{border:0;padding:0}
-.dot.more{display:none;background:conic-gradient(from 0deg,#e5484d,#f5a524,#f5e663,#46a758,#3e8ed0,#8e4ec6,#e5484d)}
-.bgc.isgrad .dot.more{display:block}
+.dot.more{display:block;background:conic-gradient(from 0deg,#e5484d,#f5a524,#f5e663,#46a758,#3e8ed0,#8e4ec6,#e5484d)}
 .bgc.isgrad .pickbig.on{box-shadow:inset 0 0 0 2.5px #fff,inset 0 0 0 3.5px rgba(0,0,0,.3)}
 .gdir{display:none;gap:6px}
 .bgc.isgrad .gdir{display:flex}
@@ -138,6 +135,19 @@ button{font:inherit;color:inherit}
 .grp .gb .tile{background:var(--surface)}
 .grp .bgc .chead .clab{visibility:hidden}
 .grp .crow{padding:10px}
+button.pickbig{border:0;padding:0}
+.pickbig[aria-expanded=true],.dot.more[aria-expanded=true]{box-shadow:inset 0 0 0 2.5px #fff,0 0 0 1.5px var(--ink)}
+.ipick{display:flex;flex-direction:column;gap:10px;padding:10px;border-radius:12px;background:var(--surface)}
+.ipick[hidden]{display:none}
+.ipick .sv{position:relative;height:132px;border-radius:10px;cursor:crosshair;touch-action:none}
+.ipick .hue{position:relative;height:18px;border-radius:999px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);cursor:ew-resize;touch-action:none}
+.ipick .sv i,.ipick .hue i{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3),0 2px 6px rgba(0,0,0,.3);pointer-events:none}
+.ipick .hue i{top:50%;background:transparent}
+.ipick .sv:focus-visible,.ipick .hue:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ipick .irow{display:flex;align-items:center;gap:8px}
+.ipick .isw{width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);flex:none}
+.ipick .ihex{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:500 14px ui-monospace,Menlo,monospace;background:var(--well);color:var(--ink)}
+.ipick .iclose{height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--well);color:var(--ink);font:500 13px Inter,system-ui,sans-serif;cursor:pointer}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex}
@@ -291,7 +301,6 @@ function StitchEngine(cv, onChange) {
     const A = 'rgba(0,0,0,0)', B = 'rgba(0,0,0,1)', d = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
     let gr;
     if (S.gdir === 'radial') { gr = g.createRadialGradient(x1, y1, 0, x1, y1, d); gr.addColorStop(0, A); gr.addColorStop(1, B); }
-    else if (S.gdir === 'conic' && g.createConicGradient) { gr = g.createConicGradient(Math.atan2(y2 - y1, x2 - x1), x1, y1); gr.addColorStop(0, A); gr.addColorStop(0.5, B); gr.addColorStop(1, A); }
     else if (S.gdir === 'reflect') { gr = g.createLinearGradient(2 * x1 - x2, 2 * y1 - y2, x2, y2); gr.addColorStop(0, B); gr.addColorStop(0.5, A); gr.addColorStop(1, B); }
     else { gr = g.createLinearGradient(x1, y1, x2, y2); gr.addColorStop(0, A); gr.addColorStop(1, B); }
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -446,41 +455,68 @@ const UI = (() => {
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
     parent.appendChild(el); return el;
   }
+  // inline colour picker: opens inside the card so the preview stays in view
+  const hex2hsv = (hx) => { const n = parseInt(hx.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let hh = 0; if (d) hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(hh * 60 + 360) % 360, mx ? d / mx : 0, mx]; };
+  const hsv2hex = (hh, s, v) => { const f = (n) => { const k = (n + hh / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+  function inlinePicker(label, onChange) {
+    const el = h(`<div class="ipick" hidden><div class="sv" role="slider" tabindex="0" aria-label="${label} 채도와 밝기"><i></i></div><div class="hue" role="slider" tabindex="0" aria-label="${label} 색상"><i></i></div><div class="irow"><span class="isw"></span><input class="ihex" type="text" maxlength="7" spellcheck="false" aria-label="${label} 색 코드"><button type="button" class="iclose">닫기</button></div></div>`);
+    const sv = el.querySelector('.sv'), hue = el.querySelector('.hue'), hexi = el.querySelector('.ihex'), sw = el.querySelector('.isw');
+    let H = 0, Sa = 0, V = 1;
+    const paint = () => { const c = hsv2hex(H, Sa, V); sv.style.background = `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(${H} 100% 50%))`; sv.firstChild.style.left = Sa * 100 + '%'; sv.firstChild.style.top = (1 - V) * 100 + '%'; sv.firstChild.style.background = c; hue.firstChild.style.left = H / 3.6 + '%'; sw.style.background = c; if (document.activeElement !== hexi) hexi.value = c.toUpperCase(); return c; };
+    const emit = () => onChange(paint());
+    const drag = (node, fn) => { node.addEventListener('pointerdown', (e) => { e.preventDefault(); node.setPointerCapture(e.pointerId); fn(e); }); node.addEventListener('pointermove', (e) => { if (node.hasPointerCapture(e.pointerId)) fn(e); }); };
+    const rel = (node, e) => { const r = node.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+    drag(sv, (e) => { const [x, y] = rel(sv, e); Sa = x; V = 1 - y; emit(); });
+    drag(hue, (e) => { H = rel(hue, e)[0] * 359.9; emit(); });
+    sv.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, .03], ArrowDown: [0, -.03] }[e.key]; if (!d) return; e.preventDefault(); Sa = Math.max(0, Math.min(1, Sa + d[0])); V = Math.max(0, Math.min(1, V + d[1])); emit(); });
+    hue.addEventListener('keydown', (e) => { const d = { ArrowLeft: -4, ArrowRight: 4 }[e.key]; if (!d) return; e.preventDefault(); H = (H + d + 360) % 360; emit(); });
+    hexi.addEventListener('input', () => { const v = hexi.value.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{6}$/i.test(v)) { [H, Sa, V] = hex2hsv(v); onChange(paint()); } });
+    el.querySelector('.iclose').addEventListener('click', () => { el.hidden = true; el.dispatchEvent(new Event('closed')); });
+    el.setColor = (c) => { if (/^#[0-9a-f]{6}$/i.test(c)) { const [a, b, v] = hex2hsv(c); if (b > 0.01 && v > 0.01) H = a; Sa = b; V = v; paint(); } };
+    return el;
+  }
   // background colour: solid or two-colour gradient, picked in one card
   function bgColor(parent, E, presets) {
-    const S = E.S, dirs = [['down', '선형', '한 방향으로'], ['radial', '원형', '가운데에서 밖으로'], ['conic', '각도', '가운데를 돌면서'], ['reflect', '대칭', '가운데에서 양쪽으로']], PRE = { down: [0.5, 0, 0.5, 1], radial: [0.5, 0.5, 0.92, 0.92], conic: [0.5, 0.5, 0.5, 0.1], reflect: [0.5, 0.5, 0.5, 0.95] };
+    const S = E.S, dirs = [['down', '선형', '한 방향으로'], ['radial', '원형', '가운데에서 밖으로'], ['reflect', '대칭', '가운데에서 양쪽으로']], PRE = { down: [0.5, 0, 0.5, 1], radial: [0.5, 0.5, 0.92, 0.92], reflect: [0.5, 0.5, 0.5, 0.95] };
     const el = h(`<div class="crow bgc"><div class="chead"><span class="clab">바탕 색</span><div class="mseg" role="group" aria-label="바탕 칠하기"><button type="button" data-m="solid">단색</button><button type="button" data-m="grad">그라디언트</button></div></div>
-      <div class="cline"><div class="picks"><label class="pickbig pa" title="첫 번째 색"><input type="color" aria-label="바탕 첫 번째 색"></label><button type="button" class="pickbig pb" title="두 번째 색" aria-label="두 번째 색 고르기"></button><input type="color" class="ib" aria-label="바탕 두 번째 색" tabindex="-1"></div>${presets.map((c) => `<button type="button" class="dot sq" style="background:${c}" data-c="${c}" aria-label="바탕 색 ${c}"></button>`).join('')}<button type="button" class="dot sq more" aria-label="전체 색에서 고르기" title="전체 색"></button></div>
-      <div class="gdir" role="group" aria-label="그라디언트 방향">${dirs.map(([k, s, l]) => `<button type="button" data-d="${k}" aria-label="${l}" title="${l}">${s}</button>`).join('')}</div><small class="ghint">칸을 눌러 어느 쪽 색인지 고르고, 무지개 칩은 전체 색. 미리보기의 두 점을 끌어 위치를 정해요</small></div>`);
+      <div class="cline"><div class="picks"><button type="button" class="pickbig pa" aria-label="첫 번째 색"></button><button type="button" class="pickbig pb" aria-label="두 번째 색"></button></div>${presets.map((c) => `<button type="button" class="dot sq" style="background:${c}" data-c="${c}" aria-label="바탕 색 ${c}"></button>`).join('')}<button type="button" class="dot sq more" aria-label="전체 색에서 고르기" aria-expanded="false" title="전체 색"></button></div>
+      <div class="gdir" role="group" aria-label="그라디언트 모양">${dirs.map(([k, s, l]) => `<button type="button" data-d="${k}" aria-label="${l}" title="${l}">${s}</button>`).join('')}</div><small class="ghint">칸을 눌러 어느 쪽 색인지 고르고, 무지개 칩은 전체 색. 미리보기의 두 점을 끌어 위치를 정해요</small></div>`);
     let target = 'bg';
-    const pa = el.querySelector('.pa'), pb = el.querySelector('.pb'), ia = pa.querySelector('input'), ib = el.querySelector('.ib');
-    const paint = () => {
+    const pa = el.querySelector('.pa'), pb = el.querySelector('.pb'), more = el.querySelector('.more');
+    const pk = inlinePicker('바탕 색', (c) => { E.set(S.grad ? target : 'bg', c); sync(); });
+    el.insertBefore(pk, el.querySelector('.gdir'));
+    const cur = () => (S.grad && target === 'bg2' ? S.bg2 : S.bg);
+    const sync = () => {
       const g = S.grad; el.classList.toggle('isgrad', g);
       el.querySelectorAll('.mseg button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.m === 'grad') === g));
       el.querySelectorAll('.gdir button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d === S.gdir));
-      ia.value = S.bg; ib.value = S.bg2; pa.style.background = S.bg; pb.style.background = S.bg2;
+      pa.style.background = S.bg; pb.style.background = S.bg2;
       pa.classList.toggle('on', g && target === 'bg'); pb.classList.toggle('on', g && target === 'bg2');
-      const cur = (target === 'bg2' && g ? S.bg2 : S.bg).toLowerCase();
-      el.querySelectorAll('.dot[data-c]').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === cur));
+      const c = cur().toLowerCase();
+      el.querySelectorAll('.dot[data-c]').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === c));
+      more.setAttribute('aria-expanded', !pk.hidden);
     };
-    const setC = (c) => { const k = S.grad ? target : 'bg'; E.set(k, c); paint(); };
-    el.querySelector('.mseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; target = 'bg'; E.set('grad', b.dataset.m === 'grad'); paint(); });
-    el.querySelector('.gdir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; [S.gx1, S.gy1, S.gx2, S.gy2] = PRE[b.dataset.d]; E.set('gdir', b.dataset.d); paint(); });
-    // in gradient mode the two boxes only choose which end you're colouring; the full palette opens from the rainbow chip
-    pa.addEventListener('click', (e) => { if (S.grad) { e.preventDefault(); target = 'bg'; paint(); } });
-    pb.addEventListener('click', () => { target = 'bg2'; paint(); });
-    el.querySelector('.more').addEventListener('click', () => { const i = S.grad && target === 'bg2' ? ib : ia; try { i.showPicker(); } catch (er) { i.click(); } });
-    ia.addEventListener('input', () => { target = 'bg'; setC(ia.value); }); ib.addEventListener('input', () => { target = 'bg2'; setC(ib.value); });
-    el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d && d.dataset.c) setC(d.dataset.c); });
-    paint(); parent.appendChild(el); return el;
+    const openPk = (v) => { pk.hidden = !v; if (v) pk.setColor(cur()); sync(); };
+    pk.addEventListener('closed', sync);
+    el.querySelector('.mseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; target = 'bg'; E.set('grad', b.dataset.m === 'grad'); if (!pk.hidden) pk.setColor(cur()); sync(); });
+    el.querySelector('.gdir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; [S.gx1, S.gy1, S.gx2, S.gy2] = PRE[b.dataset.d]; E.set('gdir', b.dataset.d); sync(); });
+    pa.addEventListener('click', () => { if (S.grad) { target = 'bg'; if (!pk.hidden) pk.setColor(cur()); sync(); } else openPk(pk.hidden); });
+    pb.addEventListener('click', () => { target = 'bg2'; if (!pk.hidden) pk.setColor(cur()); sync(); });
+    more.addEventListener('click', () => openPk(pk.hidden));
+    el.addEventListener('click', (e) => { const d = e.target.closest('.dot[data-c]'); if (!d) return; E.set(S.grad ? target : 'bg', d.dataset.c); if (!pk.hidden) pk.setColor(d.dataset.c); sync(); });
+    sync(); parent.appendChild(el); return el;
   }
   function colorRow(parent, label, value, presets, onChange, square) {
-    const el = h(`<div class="crow"><span class="clab">${label}</span><div class="cline"><label class="pickbig" title="${label} 직접 고르기"><input type="color" value="${value}" aria-label="${label} 직접 고르기"></label>${presets.map((c) => `<button type="button" class="dot${square ? ' sq' : ''}" style="background:${c}" data-c="${c}" aria-label="${label} ${c}" aria-pressed="${c === value}"></button>`).join('')}</div></div>`);
-    const inp = el.querySelector('input'), pick = el.querySelector('.pickbig');
-    const set = (c) => { inp.value = c; pick.style.background = c; el.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === c.toLowerCase())); onChange(c); };
-    pick.style.background = value;
-    el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d) set(d.dataset.c); });
-    inp.addEventListener('input', () => set(inp.value));
+    const el = h(`<div class="crow"><span class="clab">${label}</span><div class="cline"><button type="button" class="pickbig" aria-label="${label || '색'} 직접 고르기" aria-expanded="false"></button>${presets.map((c) => `<button type="button" class="dot${square ? ' sq' : ''}" style="background:${c}" data-c="${c}" aria-label="${label} ${c}" aria-pressed="${c === value}"></button>`).join('')}</div></div>`);
+    const pick = el.querySelector('.pickbig');
+    const mark = (c) => { pick.style.background = c; el.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === c.toLowerCase())); };
+    const pk = inlinePicker(label || '색', (c) => { mark(c); onChange(c); });
+    el.appendChild(pk);
+    let cur = value; mark(value);
+    pick.addEventListener('click', () => { pk.hidden = !pk.hidden; pick.setAttribute('aria-expanded', !pk.hidden); if (!pk.hidden) pk.setColor(cur); });
+    pk.addEventListener('closed', () => pick.setAttribute('aria-expanded', 'false'));
+    el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (!d) return; cur = d.dataset.c; mark(cur); onChange(cur); if (!pk.hidden) pk.setColor(cur); });
+    const orig = onChange; onChange = (c) => { cur = c; orig(c); };
     parent.appendChild(el); return el;
   }
   function toggleRow(parent, label, value, onChange) {
