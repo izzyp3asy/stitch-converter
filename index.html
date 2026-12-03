@@ -84,6 +84,8 @@ button{font:inherit;color:inherit}
 .seg.one{flex-wrap:nowrap}
 .seg.one button{padding:0 6px;flex:1 1 0}
 
+.hint{margin:0 4px;font-size:12px;line-height:1.45;color:var(--mute)}
+
 html,body{height:100%;overflow:hidden}
 body{display:flex}
 .app{flex:1;display:flex;min-width:0;height:100vh;height:100dvh}
@@ -120,17 +122,48 @@ body{display:flex}
 </div>
 <script>
 function StitchEngine(cv, onChange) {
-  const S = { mode: 'fill', cols: 40, threshold: 128, contrast: 0, smooth: 0, sharpen: 0, edge: 60, clean: 0, weight: 2, depth: 1, invert: false, texture: 'cotton', thread: '#ffffff', bg: '#8f1d24', cloth: 'plain', transparent: false, marks: true, blend: 'multiply', tint: 0.5, mono: false, photoScale: 1 };
+  const S = { mode: 'fill', cols: 40, threshold: 128, contrast: 0, smooth: 0, sharpen: 0, edge: 60, clean: 0, weight: 2, depth: 1, invert: false, texture: 'cotton', thread: '#ffffff', bg: '#8f1d24', cloth: 'plain', transparent: false, marks: true, method: 'auto', solid: false, blend: 'multiply', tint: 0.5, mono: false, photoScale: 1 };
   let img = null, gray = null, W = 0, H = 0, on = null, clothImg = null, tileCache = null, tileKey = '';
   const rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
 
+  // sample the picture at a finer grid (F× per stitch) so the silhouette is decided on detail, then average down
+  let rgb = null, HW = 0, HH = 0;
   function sample() {
     if (!img) return;
     W = Math.round(S.cols); H = Math.max(1, Math.round(W * img.height / img.width));
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
-    const d = g.getImageData(0, 0, W, H).data; gray = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    const F = Math.max(1, Math.min(4, Math.floor(480 / W))); HW = W * F; HH = H * F;
+    const c = document.createElement('canvas'); c.width = HW; c.height = HH;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, HW, HH); g.drawImage(img, 0, 0, HW, HH);
+    rgb = g.getImageData(0, 0, HW, HH).data;
+    analyse();
+  }
+  function stretch(v, lo, hi) { const a = Float32Array.from(v).sort(), L = a[Math.floor(a.length * lo)], Hh = a[Math.min(a.length - 1, Math.floor(a.length * hi))], k = 255 / Math.max(1, Hh - L); for (let i = 0; i < v.length; i++) v[i] = Math.max(0, Math.min(255, (v[i] - L) * k)); return v; }
+  function otsu(v) { const h = new Float64Array(256); for (const x of v) h[x | 0]++; let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i]; let sB = 0, wB = 0, best = 0, t = 128; for (let i = 0; i < 256; i++) { wB += h[i]; if (!wB) continue; const wF = v.length - wB; if (!wF) break; sB += i * h[i]; const mB = sB / wB, mF = (sum - sB) / wF, b = wB * wF * (mB - mF) * (mB - mF); if (b > best) { best = b; t = (mB + mF) / 2; } } return t; }
+  function boxMean(v, w, h, r) { const I = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += v[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } } const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1); o[y * w + x] = (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); } return o; }
+  function analyse() {
+    if (!rgb) return;
+    const n = HW * HH; let v = new Float32Array(n);
+    for (let i = 0; i < n; i++) v[i] = 0.299 * rgb[i * 4] + 0.587 * rgb[i * 4 + 1] + 0.114 * rgb[i * 4 + 2];
+    if (S.method === 'auto') { stretch(v, 0.01, 0.99); const t = otsu(v); for (let i = 0; i < n; i++) v[i] = Math.max(0, Math.min(255, v[i] - t + 128)); }
+    else if (S.method === 'local') { v = boxMean(v, HW, HH, Math.max(1, Math.round(HW / W / 2))); const m = boxMean(v, HW, HH, Math.max(2, Math.round(Math.max(HW, HH) / 8))); for (let i = 0; i < n; i++) v[i] = v[i] - m[i]; stretch(v, 0.02, 0.98); const t = otsu(v); for (let i = 0; i < n; i++) v[i] = Math.max(0, Math.min(255, v[i] - t + 128)); }
+    else if (S.method === 'subject') {
+      // background = the colour around the border, interpolated across the picture (copes with uneven light);
+      // subject = whatever differs from it in colour or brightness
+      const sm = (arr, r) => arr.map((_, i) => { let t = 0, c = 0; for (let j = Math.max(0, i - r); j <= Math.min(arr.length - 1, i + r); j++) { t += arr[j]; c++; } return t / c; });
+      const at = (x, y, k) => rgb[(y * HW + x) * 4 + k], rx = Math.max(1, HW >> 4), ry = Math.max(1, HH >> 4), d = 2;
+      const T = [], B = [], Lf = [], R = [];
+      for (let k = 0; k < 3; k++) {
+        const t = [], bo = [], l = [], r = [];
+        for (let x = 0; x < HW; x++) { let a1 = 0, a2 = 0; for (let q = 0; q < d; q++) { a1 += at(x, q, k); a2 += at(x, HH - 1 - q, k); } t.push(a1 / d); bo.push(a2 / d); }
+        for (let y = 0; y < HH; y++) { let a1 = 0, a2 = 0; for (let q = 0; q < d; q++) { a1 += at(q, y, k); a2 += at(HW - 1 - q, y, k); } l.push(a1 / d); r.push(a2 / d); }
+        T.push(sm(t, rx)); B.push(sm(bo, rx)); Lf.push(sm(l, ry)); R.push(sm(r, ry));
+      }
+      for (let y = 0; y < HH; y++) { const ty = HH > 1 ? y / (HH - 1) : 0; for (let x = 0; x < HW; x++) { const tx = HW > 1 ? x / (HW - 1) : 0, i = y * HW + x; let dd = 0; for (let k = 0; k < 3; k++) { const bg = ((T[k][x] * (1 - ty) + B[k][x] * ty) + (Lf[k][y] * (1 - tx) + R[k][y] * tx)) / 2; const df = rgb[i * 4 + k] - bg; dd += [2, 4, 3][k] * df * df; } v[i] = Math.sqrt(dd); } }
+      v = boxMean(v, HW, HH, 1); stretch(v, 0.02, 0.98); const t = otsu(v); for (let i = 0; i < n; i++) v[i] = Math.max(0, Math.min(255, 128 - (v[i] - t)));
+    }
+    // average down to one value per stitch
+    const F = HW / W; gray = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0; for (let dy = 0; dy < F; dy++) for (let dx = 0; dx < F; dx++) s += v[(y * F + dy) * HW + x * F + dx]; gray[y * W + x] = s / (F * F); }
     process();
   }
   function blur(a, r) { if (r <= 0) return a; const o = new Float32Array(a.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) { s += a[yy * W + xx]; n++; } } o[y * W + x] = s / n; } return o; }
@@ -147,6 +180,7 @@ function StitchEngine(cv, onChange) {
     if (S.mode === 'fill') fill(); else if (S.mode === 'outline') edges(); else if (S.mode === 'both') { fill(); edges(); }
     else { const e = Float32Array.from(g); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = e[i], nv = o < S.threshold ? 0 : 255; if (!nv) on[i] = 1; const er = o - nv; if (x + 1 < W) e[i + 1] += er * 7 / 16; if (y + 1 < H) { if (x) e[i + W - 1] += er * 3 / 16; e[i + W] += er * 5 / 16; if (x + 1 < W) e[i + W + 1] += er / 16; } } }
     if (S.clean > 0) { const c = Uint8Array.from(on); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!c[i]) continue; let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && c[yy * W + xx]) n++; } if (n < S.clean) on[i] = 0; } }
+    if (S.solid && S.mode !== 'dither') { const out = new Uint8Array(W * H), st = []; for (let x = 0; x < W; x++) st.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) st.push(y * W, y * W + W - 1); while (st.length) { const i = st.pop(); if (out[i] || on[i]) continue; out[i] = 1; const x = i % W, y = (i / W) | 0; if (x) st.push(i - 1); if (x < W - 1) st.push(i + 1); if (y) st.push(i - W); if (y < H - 1) st.push(i + W); } if (S.mode === 'fill') for (let i = 0; i < W * H; i++) if (!out[i]) on[i] = 1; }
     draw();
   }
 
@@ -299,7 +333,7 @@ function StitchEngine(cv, onChange) {
 
   return {
     S,
-    set(k, v) { S[k] = v; if (k === 'cols') sample(); else if (['threshold', 'contrast', 'smooth', 'sharpen', 'edge', 'clean', 'mode', 'invert'].includes(k)) process(); else draw(); },
+    set(k, v) { S[k] = v; if (k === 'cols') sample(); else if (k === 'method') analyse(); else if (['threshold', 'contrast', 'smooth', 'sharpen', 'edge', 'clean', 'mode', 'invert', 'solid'].includes(k)) process(); else draw(); },
     loadFile(f, cb) { readImage(f, (im) => { img = im; sample(); if (cb) cb(im); }); },
     loadCloth(f, cb) { readImage(f, (im) => { clothImg = im; S.cloth = 'custom'; tileCache = null; draw(); if (cb) cb(im); }); },
     resetImage() { img = di; sample(); },
@@ -376,6 +410,7 @@ const UI = (() => {
   const TSW = ['#ffffff', '#f0e6d5', '#d9c49a', '#c9a04e', '#be1a32', '#8f1d24', '#2e4a30', '#161c36'];
   const BSW = ['#8f1d24', '#be1a32', '#5a1014', '#f0e6d5', '#adc6e4', '#2e4a30', '#161c36'];
   const TRACE = [['cols', '해상도', 16, 160, 1, '칸'], ['threshold', '밝기 기준', 10, 250, 1, ''], ['contrast', '대비', -60, 150, 5, '%'], ['sharpen', '선명하게', 0, 100, 5, ''], ['smooth', '부드럽게', 0, 3, 1, ''], ['clean', '잡티 정리', 0, 4, 1, '']];
+  const METHOD = [['auto', '자동'], ['subject', '피사체'], ['local', '디테일'], ['tone', '밝기']];
   const EDGE = ['edge', '윤곽 민감도', 0, 100, 1, ''];
   const THREAD = [['weight', '실 굵기', 0.6, 4, 0.1, ''], ['depth', '입체감', 0, 3, 0.5, '']];
   const BLEND = [['none', '원본'], ['multiply', '곱하기'], ['overlay', '오버레이'], ['soft-light', '소프트'], ['screen', '스크린']];
@@ -396,7 +431,7 @@ const UI = (() => {
     const caps = [['left:16px;top:14px', 'Cross-stitch<br>studio'], ['right:16px;top:14px;text-align:right', `${W} × ${H}<br>${count.toLocaleString()} stitches`], ['left:16px;bottom:14px', `${esc(S.texture)} thread<br>${esc(S.cloth)} cloth`], ['right:16px;bottom:14px;text-align:right', `${esc(S.thread)}<br>on ${esc(S.bg)}`]];
     caps.forEach(([st, t]) => { const c = h(`<span class="cap" aria-hidden="true" style="${st}">${t}</span>`); stage.appendChild(c); });
   }
-  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
+  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
 })();
 
 {
@@ -405,13 +440,16 @@ const stage = $('stage');
 const E = StitchEngine($('cv'), (info) => UI.overlay(stage, info));
 const S = E.S;
 UI.dropzone($('s-img'), { title: '이미지를 끌어다 놓거나 눌러서 고르기', hint: 'JPG · PNG · WEBP · 흑백 실루엣이 가장 잘 나와요', onFile: (f, cb) => E.loadFile(f, cb), onClear: () => E.resetImage() });
+const HINT = { auto: '밝기를 자동으로 늘리고 가장 잘 나뉘는 기준을 찾아요.', subject: '가장자리 배경색과 다른 부분을 피사체로 따요. 대비가 낮은 사진에 좋아요.', local: '주변보다 어두운 곳을 따서 무늬·디테일이 살아나요.', tone: '밝기 기준 슬라이더 그대로 나눠요.' };
 const trace = $('s-trace');
+const mh = document.createElement('p'); mh.className = 'hint'; UI.seg(trace, UI.METHOD, S.method, (k) => { E.set('method', k); mh.textContent = HINT[k]; }); mh.textContent = HINT[S.method]; trace.appendChild(mh);
 UI.seg(trace, UI.MODES, S.mode, (k) => { E.set('mode', k); buildTrace(); });
 const tbox = document.createElement('div'); tbox.className = 'sec'; trace.appendChild(tbox);
 function buildTrace() {
   tbox.innerHTML = '';
   const list = UI.TRACE.slice(); if (S.mode === 'outline' || S.mode === 'both') list.splice(2, 0, UI.EDGE);
   list.forEach(([k, l, mn, mx, st, u]) => UI.slider(tbox, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
+  UI.toggleRow(tbox, '속 채우기 (실루엣 안의 구멍 메우기)', S.solid, (v) => E.set('solid', v));
   UI.toggleRow(tbox, '반전 (밝은 부분을 바느질)', S.invert, (v) => E.set('invert', v));
 }
 buildTrace();
