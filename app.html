@@ -7,10 +7,10 @@
 <style>
 /* VOICE everyday phone app
    IDEA a pocket embroidery hoop: the cloth on top, one tool drawer at a time below
-   PICTURE the stitched result filling the screen; tools slide up as a frosted sheet over the cloth, like a photo editor
+   PICTURE the stitched result pinned at the top while the tools scroll beneath it
    COLOUR neutral grey app chrome, same tokens as the web version, white raised pills, burgundy save button
    TYPE Inter, monospace captions on the cloth
-   LAYOUT full-height phone screen: header with save, canvas, tab bar; tapping the open tab folds the sheet */
+   LAYOUT phone column: header with save, pinned preview + tabs, each tab's tools in foldable groups showing their current value */
 [hidden]{display:none!important}
 :root{color-scheme:light dark;--bg:light-dark(#ececec,#121212);--surface:light-dark(#ffffff,#1b1b1b);--well:light-dark(#f3f3f3,#262626);--fillc:light-dark(#e6e6e6,#3b3b3b);--raised:light-dark(#ffffff,#343434);--ink:light-dark(#141414,#f3f3f3);--mute:light-dark(#6b6b6b,#a5a5a5);--line:light-dark(#ebebeb,#2f2f2f);--accent:light-dark(#2b2b2b,#ececec);--accent-ink:light-dark(#ffffff,#111111)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -120,64 +120,52 @@ button{font:inherit;color:inherit}
 .ghp:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .ghint{display:none;font-size:11.5px;color:var(--mute);margin:0 2px}
 .bgc.isgrad .ghint{display:block}
+.clab:empty{display:none}
+.grp{border-radius:16px;background:var(--well)}
+.grp>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px 0 16px;cursor:pointer;border-radius:16px}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grp .gt{font-size:14px;font-weight:600}
+.grp .gv{flex:1;text-align:right;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp>summary i{width:8px;height:8px;border-right:1.6px solid var(--mute);border-bottom:1.6px solid var(--mute);transform:rotate(45deg) translate(-2px,-2px);transition:transform .15s;flex:none}
+.grp[open]>summary i{transform:rotate(-135deg) translate(-2px,-2px)}
+.grp .gb{display:flex;flex-direction:column;gap:8px;padding:0 10px 12px}
+.grp .gb .fs,.grp .gb .row,.grp .gb .crow,.grp .gb .seg{background:var(--surface)}
+.grp .gb .tile{background:var(--surface)}
+.grp .bgc .chead .clab{visibility:hidden}
+.grp .crow{padding:10px}
 
-html,body{height:100%;overflow:hidden}
-:root{--bg:light-dark(#ffffff,#121212);--glass:light-dark(rgba(255,255,255,.84),rgba(27,27,27,.84))}
-.app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;padding:0 4px}
+:root{--bg:light-dark(#ffffff,#121212)}
+body{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.app{max-width:480px;margin:0 auto;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;padding:env(safe-area-inset-top,0px) 4px 0}
 .bar h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
 .bar small{display:block;color:var(--mute);font-size:12px;white-space:nowrap}
 .acts{display:flex;align-items:center;gap:6px;flex:none}
 .acts .mseg button{padding:8px 9px}
 .acts .btn.primary{min-height:40px;padding:0 16px;border-radius:999px;font-size:14px}
-.work{position:relative;flex:1;min-height:0;border-radius:24px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}
-.stage{position:absolute;inset:0}
-.sheet{position:absolute;left:0;right:0;bottom:0;max-height:min(56%,440px);display:flex;flex-direction:column;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);border-radius:22px 22px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.12);transform:translateY(105%);transition:transform .22s ease;z-index:3}
-.sheet.open{transform:none}
-.sheet .grab{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 2px 16px}
-.sheet .grab b{font-size:13px;font-weight:600}
-.sheet .x{width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--mute);font-size:18px;cursor:pointer}
-.sheet .x:focus-visible{outline:2px solid var(--accent)}
-.sheet .body{overflow-y:auto;padding:6px 14px 16px;overscroll-behavior:contain}
-.pane{display:none;flex-direction:column;gap:10px}
+/* the preview stays pinned while the tools scroll underneath, so every change is visible */
+.pin{position:sticky;top:0;z-index:3;background:var(--bg);padding:env(safe-area-inset-top,0px) 0 0}
+.stage{height:min(46vh,calc((100vw - 24px) * 1.1),480px);border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.10)}
+.tabs{padding:10px 0 8px;background:var(--bg)}
+.tabs .seg button{padding:0 6px;min-height:40px}
+.pane{display:none;flex-direction:column;gap:8px;padding-top:4px}
 .pane.on{display:flex}
-.sheet .fs,.sheet .row,.sheet .crow,.sheet .seg{background:light-dark(rgba(240,240,240,.85),rgba(50,50,50,.8))}
-.tabbar{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px 0 12px}
-.tabbar button{min-height:48px;border:0;border-radius:14px;background:transparent;color:var(--mute);font:500 13px/1.2 Inter,system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.tabbar button i{width:5px;height:5px;border-radius:50%;background:transparent}
-.tabbar button[aria-pressed=true]{color:var(--ink);font-weight:600}
-.tabbar button[aria-pressed=true] i{background:var(--ink)}
-.tabbar button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:4;max-width:86%;padding:8px 14px;border-radius:999px;background:rgba(20,20,20,.82);color:#fff;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
 </style>
 <div class="app">
 <header class="bar"><div><h1>십자수 변환기</h1><small id="stat">예시 토끼</small></div>
 <div class="acts"><div class="mseg" role="group" aria-label="저장 형식"><button type="button" data-f="png" aria-pressed="true">PNG</button><button type="button" data-f="svg" aria-pressed="false">SVG</button></div><button class="btn primary" id="b-save" type="button">저장</button></div></header>
-<div class="work" id="work">
-<div class="stage" id="stage"><canvas id="cv" aria-label="십자수 미리보기"></canvas></div>
-<div class="toast" id="msg" role="status"></div>
-<section class="sheet" id="sheet" aria-label="설정">
-<div class="grab"><b id="sheet-t">이미지</b><button class="x" id="sheet-x" type="button" aria-label="접기">⌄</button></div>
-<div class="body">
-<div class="pane" data-p="img"></div>
+<div class="pin">
+<div class="stage" id="stage"><canvas id="cv" aria-label="십자수 미리보기"></canvas><div class="toast" id="msg" role="status"></div></div>
+<nav class="tabs" id="tabs"></nav>
+</div>
+<div class="pane on" data-p="img"></div>
 <div class="pane" data-p="shape"></div>
 <div class="pane" data-p="thread"></div>
 <div class="pane" data-p="cloth"></div>
-<div class="pane" data-p="out">
-<div class="grid2"><button class="btn" id="b-cpng" type="button">이미지 복사</button><button class="btn" id="b-csvg" type="button">SVG 복사</button></div>
-<button class="btn" id="b-data" type="button">도안 데이터 복사</button>
-</div>
-</div>
-</section>
-</div>
-<nav class="tabbar" id="tabs" aria-label="도구">
-<button type="button" data-k="img" aria-pressed="false"><span>이미지</span><i></i></button>
-<button type="button" data-k="shape" aria-pressed="false"><span>모양</span><i></i></button>
-<button type="button" data-k="thread" aria-pressed="false"><span>실</span><i></i></button>
-<button type="button" data-k="cloth" aria-pressed="false"><span>바탕</span><i></i></button>
-<button type="button" data-k="out" aria-pressed="false"><span>복사</span><i></i></button>
-</nav>
+<div class="pane" data-p="out"></div>
 </div>
 <script>
 function StitchEngine(cv, onChange) {
@@ -339,7 +327,7 @@ function StitchEngine(cv, onChange) {
     if (!r.width) return;
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pad = Math.min(72, r.width * 0.12), avail = Math.max(80, r.height - inset), pv = Math.min(pad, avail * 0.12);
+    const pad = Math.min(72, r.width * 0.12), avail = Math.max(80, r.height - inset), pv = Math.max(68, Math.min(pad, avail * 0.12));
     const top = inset ? 46 : 0; // room for the captions when a sheet covers the bottom
     const c = Math.max(2, Math.min((r.width - pad * 2) / W, (avail - top - pv * 2) / H));
     const ox = (r.width - W * c) / 2, oy = top + (avail - top - H * c) / 2;
@@ -432,6 +420,12 @@ const UI = (() => {
     inp.addEventListener('input', () => { upd(); o.onInput(parseFloat(inp.value)); });
     upd(); parent.appendChild(el); return el;
   }
+  // a foldable group: title + current value on the bar, contents below
+  function group(parent, title, value, open) {
+    const el = h(`<details class="grp"${open ? ' open' : ''}><summary><span class="gt">${title}</span><span class="gv"></span><i aria-hidden="true"></i></summary><div class="gb"></div></details>`);
+    el._value = value; parent.appendChild(el); return el.querySelector('.gb');
+  }
+  function refreshGroups(root) { root.querySelectorAll('.grp').forEach((g) => { if (g._value) g.querySelector('.gv').textContent = g._value(); }); }
   function tiles(parent, label, opts, value, onPick) {
     const el = h(`<div class="tiles" role="group" aria-label="${label}"><span class="clab">${label}</span><div class="tgrid">${opts.map(([k, t, d]) => `<button type="button" class="tile" data-k="${k}" aria-pressed="${k === value}"><b>${t}</b><small>${d}</small></button>`).join('')}</div></div>`);
     el.addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (!b) return; el.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
@@ -565,55 +559,57 @@ const UI = (() => {
     ln.setAttribute('x1', pts[0][0]); ln.setAttribute('y1', pts[0][1]); ln.setAttribute('x2', pts[1][0]); ln.setAttribute('y2', pts[1][1]);
     ln.setAttribute('stroke-dasharray', S.gdir === 'radial' ? '2 5' : '6 5');
   }
-  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, bgColor, GDIR, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
+  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, bgColor, group, refreshGroups, GDIR, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
 })();
 
 {
 const $ = (id) => document.getElementById(id);
 const P = (k) => document.querySelector(`.pane[data-p="${k}"]`);
-const stage = $('stage'), work = $('work');
-const E = StitchEngine($('cv'), (info) => { UI.overlay(stage, info); $('stat').textContent = `${info.W} × ${info.H} 칸 · 바늘땀 ${info.count.toLocaleString()}개`; });
+const stage = $('stage');
+const NM = (list, k) => (list.find((x) => x[0] === k) || [k, k])[1];
+const E = StitchEngine($('cv'), (info) => { UI.overlay(stage, info); $('stat').textContent = `${info.W} × ${info.H} 칸 · 바늘땀 ${info.count.toLocaleString()}개`; UI.refreshGroups(document); });
 const S = E.S;
-const sheet = $('sheet'), NAMES = { img: '이미지', shape: '모양', thread: '실', cloth: '바탕', out: '복사' };
-let open = null;
-function show(k) {
-  open = open === k ? null : k;
-  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === open));
-  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.dataset.p === open));
-  if (open) $('sheet-t').textContent = NAMES[open];
-  sheet.classList.toggle('open', !!open); sheet.inert = !open;
-  fit();
-}
-// keep the stitched piece visible above the sheet, with the cloth still showing through it
-function fit() { E.setInset(open ? sheet.offsetHeight : 0); }
-new ResizeObserver(fit).observe(sheet);
-$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.k); });
-$('sheet-x').onclick = () => show(open);
-sheet.inert = true;
-UI.dropzone(P('img'), { title: '사진 고르기', hint: '앨범에서 고르거나 끌어다 놓기 · 흑백 실루엣이 잘 나와요', onFile: (f, cb) => E.loadFile(f, cb), onClear: () => E.resetImage() });
+UI.seg($('tabs'), [['img', '이미지'], ['shape', '모양'], ['thread', '실'], ['cloth', '바탕'], ['out', '복사']], 'img', (k) => document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.dataset.p === k)));
+// 이미지
+UI.dropzone(P('img'), { title: '사진 고르기', hint: '앨범에서 고르거나 끌어다 놓기', onFile: (f, cb) => E.loadFile(f, cb), onClear: () => E.resetImage() });
+// 모양
 const sh = P('shape');
-UI.tiles(sh, '따는 방식', UI.METHOD, S.method, (k) => E.set('method', k));
-UI.seg(sh, UI.MODES, S.mode, (k) => { E.set('mode', k); build(); });
-const box = document.createElement('div'); box.className = 'sec'; sh.appendChild(box);
-function build() { box.innerHTML = ''; const list = UI.TRACE.slice(); if (S.mode === 'outline' || S.mode === 'both') list.splice(2, 0, UI.EDGE); list.forEach(([k, l, mn, mx, st, u]) => UI.slider(box, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) })); UI.toggleRow(box, '속 채우기', S.solid, (v) => E.set('solid', v)); UI.toggleRow(box, '반전', S.invert, (v) => E.set('invert', v)); }
+UI.tiles(UI.group(sh, '따는 방식', () => NM(UI.METHOD, S.method), true), '', UI.METHOD, S.method, (k) => E.set('method', k));
+const gMode = UI.group(sh, '바느질 모양', () => NM(UI.MODES, S.mode));
+const gTune = UI.group(sh, '세부 조절', () => `${S.cols}칸 · 대비 ${S.contrast}%`, true);
+UI.seg(gMode, UI.MODES, S.mode, (k) => { E.set('mode', k); build(); });
+function build() { gTune.innerHTML = ''; const list = UI.TRACE.slice(); if (S.mode === 'outline' || S.mode === 'both') list.splice(2, 0, UI.EDGE); list.forEach(([k, l, mn, mx, st, u]) => UI.slider(gTune, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) })); }
 build();
+const gOpt = UI.group(sh, '옵션', () => [S.solid && '속 채우기', S.invert && '반전'].filter(Boolean).join(' · ') || '없음');
+UI.toggleRow(gOpt, '속 채우기', S.solid, (v) => E.set('solid', v)); UI.toggleRow(gOpt, '반전', S.invert, (v) => E.set('invert', v));
+// 실
 const th = P('thread');
-UI.seg(th, UI.TEX, S.texture, (k) => E.set('texture', k));
-UI.colorRow(th, '실 색', S.thread, UI.TSW, (c) => E.set('thread', c));
-UI.THREAD.forEach(([k, l, mn, mx, st, u]) => UI.slider(th, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
+UI.seg(UI.group(th, '실 종류', () => NM(UI.TEX, S.texture), true), UI.TEX, S.texture, (k) => E.set('texture', k));
+UI.colorRow(UI.group(th, '실 색', () => S.thread.toUpperCase(), true), '', S.thread, UI.TSW, (c) => E.set('thread', c));
+const gT = UI.group(th, '굵기 · 입체감', () => `${(+S.weight).toFixed(1)} · ${(+S.depth).toFixed(1)}`);
+UI.THREAD.forEach(([k, l, mn, mx, st, u]) => UI.slider(gT, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
+// 바탕
 const cl = P('cloth');
-const cs = UI.seg(cl, UI.CLOTH, S.cloth, (k) => { photo.hidden = true; E.set('cloth', k); });
-UI.bgColor(cl, E, UI.BSW);
-UI.dropzone(cl, { title: '원단·배경 사진 올리기', hint: '한 장으로 크게 깔고 바탕색을 오버레이로 입혀요', onFile: (f, cb) => E.loadCloth(f, (im) => { cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); photo.hidden = false; cb(im); }), onClear: () => { E.set('cloth', 'plain'); photo.hidden = true; cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === 'plain')); } });
-const photo = UI.photoControls(cl, E);
-UI.toggleRow(cl, '저장할 때 바탕 투명', S.transparent, (v) => { S.transparent = v; });
-UI.toggleRow(P('out'), '십자 표시·캡션 함께 저장', S.marks, (v) => { S.marks = v; });
+const gCloth = UI.group(cl, '원단', () => (S.cloth === 'custom' ? '내 사진' : NM(UI.CLOTH, S.cloth)), true);
+const cs = UI.seg(gCloth, UI.CLOTH, S.cloth, (k) => { photo.hidden = true; E.set('cloth', k); });
+UI.bgColor(UI.group(cl, '바탕 색', () => (S.grad ? `${S.bg.toUpperCase()} → ${S.bg2.toUpperCase()}` : S.bg.toUpperCase()), true), E, UI.BSW);
+const gPhoto = UI.group(cl, '원단 사진', () => (S.cloth === 'custom' ? '사용 중' : '없음'));
+UI.dropzone(gPhoto, { title: '원단·배경 사진 올리기', hint: '한 장으로 크게 깔고 바탕색을 입혀요', onFile: (f, cb) => E.loadCloth(f, (im) => { cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); photo.hidden = false; cb(im); }), onClear: () => { E.set('cloth', 'plain'); photo.hidden = true; cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === 'plain')); } });
+const photo = UI.photoControls(gPhoto, E);
+// 복사 · 저장 옵션
+const out = P('out');
+const gCopy = UI.group(out, '복사', null, true);
+gCopy.insertAdjacentHTML('beforeend', '<div class="grid2"><button class="btn" id="b-cpng" type="button">이미지 복사</button><button class="btn" id="b-csvg" type="button">SVG 복사</button></div><button class="btn" id="b-data" type="button">도안 데이터 복사</button>');
+const gSave = UI.group(out, '저장 옵션', () => [S.marks && '십자 표시', S.transparent && '투명'].filter(Boolean).join(' · ') || '기본', true);
+UI.toggleRow(gSave, '십자 표시·캡션 함께 저장', S.marks, (v) => { S.marks = v; UI.refreshGroups(document); });
+UI.toggleRow(gSave, '바탕 투명하게 저장', S.transparent, (v) => { S.transparent = v; UI.refreshGroups(document); });
 const X = UI.exporter(E, $('msg'));
 let fmt = 'png';
 document.querySelector('.acts .mseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; fmt = b.dataset.f; document.querySelectorAll('.acts .mseg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
 const msg = $('msg'); new MutationObserver(() => { msg.classList.toggle('on', !!msg.textContent.trim()); clearTimeout(msg._t); msg._t = setTimeout(() => msg.classList.remove('on'), 2400); }).observe(msg, { childList: true, characterData: true, subtree: true });
 $('b-save').onclick = () => (fmt === 'png' ? X.png() : X.svg());
 $('b-cpng').onclick = X.copyPng; $('b-csvg').onclick = X.copySvg; $('b-data').onclick = X.copyData;
+UI.refreshGroups(document);
 const ro = new ResizeObserver(() => E.draw()); ro.observe(stage);
 }
 </script>
