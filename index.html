@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
+<title>십자수 변환기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday craft tool, quiet software
+   IDEA a soft grey workbench with the cloth pinned in the middle, crop marks around the stitched piece
+   PICTURE the live stitched result on its cloth, with corner crosshairs and mono captions
+   COLOUR warm grey surfaces #ececeb, ink #141414, black raised pills for the save actions
+   TYPE Inter throughout, monospace captions on the cloth
+   LAYOUT laptop: full-bleed stage on the left, a full-height control sidebar on the right with pinned save buttons; phone: stacked */
+[hidden]{display:none!important}
+:root{color-scheme:light dark;--bg:light-dark(#ececeb,#121212);--surface:light-dark(#ffffff,#1b1b1b);--well:light-dark(#f4f4f3,#262626);--fillc:light-dark(#e7e7e5,#3b3b3b);--raised:light-dark(#ffffff,#343434);--ink:light-dark(#141414,#f3f3f3);--mute:light-dark(#6b6b6b,#a5a5a5);--line:light-dark(#ebebea,#2f2f2f);--accent:light-dark(#2b2b2b,#ececec);--accent-ink:light-dark(#ffffff,#111111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.sec{display:flex;flex-direction:column;gap:8px}
+.sec>h3{margin:4px 2px 0;font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+.fs{position:relative;display:block;height:48px;border-radius:14px;background:var(--well);overflow:hidden;cursor:ew-resize;touch-action:none}
+.fs .fill{position:absolute;inset:0 auto 0 0;width:calc(104px + (100% - 104px) * var(--t,.5));background:var(--fillc);transition:width .05s}
+.fs .fill::after{content:"";position:absolute;right:10px;top:15px;bottom:15px;width:3px;border-radius:2px;background:var(--ink);opacity:.55}
+.fs .lab,.fs .val{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-size:14px;pointer-events:none}
+.fs .lab{left:16px;color:var(--mute)}
+.fs .val{right:16px;font-variant-numeric:tabular-nums;font-weight:500}
+.fs input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.fs:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--well);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;min-height:40px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--mute);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12),0 4px 10px rgba(0,0,0,.06),inset 0 0 0 1px rgba(255,255,255,.6)}
+.seg button:focus-visible,.btn:focus-visible,.dot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:6px 8px 6px 16px;border-radius:14px;background:var(--well);font-size:14px}
+.row>span{color:var(--mute)}
+.dots{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);cursor:pointer;padding:0}
+.dot[aria-pressed=true]{border-color:var(--ink)}
+.pick{position:relative;width:38px;height:38px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15),0 1px 3px rgba(0,0,0,.15);flex:none;cursor:pointer}
+.pick input{position:absolute;inset:-10px;width:60px;height:60px;border:0;padding:0;cursor:pointer}
+.toggle{position:relative;width:46px;height:28px;flex:none}
+.toggle input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.toggle i{position:absolute;inset:0;border-radius:999px;background:var(--fillc);transition:background .15s}
+.toggle i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--raised);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.toggle input:checked+i{background:var(--accent)}
+.toggle input:checked+i::after{transform:translateX(18px)}
+.toggle input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:132px;padding:18px;border:1.5px dashed color-mix(in srgb,var(--ink) 35%,transparent);border-radius:16px;background:var(--surface);text-align:center;cursor:pointer}
+.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop svg{width:28px;height:28px}
+.drop b{font-size:14px;font-weight:500}
+.drop small{font-size:12px;color:var(--mute)}
+.chipfile{display:none;align-items:center;gap:10px;padding:8px 8px 8px 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.chipfile.show{display:flex}
+.chipfile img{width:40px;height:40px;border-radius:9px;object-fit:cover;flex:none;background:var(--well)}
+.chipfile div{flex:1;display:flex;flex-direction:column;font-size:13px}
+.chipfile div small{color:var(--mute)}
+.chipfile button{width:36px;height:36px;border-radius:50%;border:0;background:var(--well);cursor:pointer;display:grid;place-items:center}
+.btn{min-height:48px;padding:0 12px;white-space:nowrap;border-radius:14px;border:0;background:var(--well);font-size:14px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 6px 16px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.14)}.btn.primary:active{transform:translateY(1px);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.btn:active{transform:translateY(1px)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.msg{min-height:18px;font-size:13px;color:var(--mute)}
+.stage{position:relative;overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.cross{position:absolute;width:18px;height:18px;pointer-events:none}
+.cross::before,.cross::after{content:"";position:absolute;background:var(--crossc,#fff)}
+.cross::before{left:8px;top:0;width:2px;height:18px}
+.cross::after{top:8px;left:0;height:2px;width:18px}
+.cap{position:absolute;font:500 11px/1.25 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--capc,#fff);opacity:.85;pointer-events:none}
+.stage.over::after{content:"여기에 놓으면 바꿔요";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-weight:600}
+.crow{display:flex;flex-direction:column;gap:8px;padding:12px 12px 12px 14px;border-radius:14px;background:var(--well)}
+.clab{font-size:13px;color:var(--mute)}
+.cline{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px}
+.pickbig{position:relative;width:56px;height:44px;border-radius:12px;overflow:hidden;flex:none;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.pickbig input{position:absolute;inset:-10px;width:80px;height:70px;border:0;padding:0;cursor:pointer;opacity:0}
+.pickbig:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.cline .dot{flex:1 1 0;min-width:20px;max-width:34px;width:auto;height:auto;aspect-ratio:1}
+.dot.sq{border-radius:9px}
+.colors2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:1100px){.colors2{grid-template-columns:1fr}}
+.seg.one{flex-wrap:nowrap}
+.seg.one button{padding:0 6px;flex:1 1 0}
+
+html,body{height:100%;overflow:hidden}
+body{display:flex}
+.app{flex:1;display:flex;min-width:0;height:100vh;height:100dvh}
+.stage{flex:1;min-width:0;border-radius:0}
+.panel{width:min(380px,34vw);min-width:320px;flex:none;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line)}
+.panel .head{padding:20px 22px 4px}
+.panel .head h1{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.panel .head p{margin:6px 0 0;color:var(--mute);font-size:12px;line-height:1.5}
+.panel .scroll{flex:1;min-height:0;overflow-y:auto;padding:14px 22px 20px;display:flex;flex-direction:column;gap:22px}
+.panel .sec>*{flex-shrink:0}
+.panel .foot{padding:12px 22px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.panel .foot .btn.primary{min-height:48px}
+@media(max-width:760px){html,body{height:auto;overflow:auto}.app{flex-direction:column;height:auto}.stage{flex:none;aspect-ratio:4/5}.panel{width:auto;min-width:0;border-left:0}.panel .scroll{overflow:visible}}
+</style>
+<div class="app">
+<div class="stage" id="stage"><canvas id="cv" aria-label="십자수 미리보기"></canvas></div>
+<aside class="panel" id="panel">
+<div class="head"><h1>십자수 변환기</h1><p>이미지는 이 브라우저 안에서만 처리돼요. 처음 보이는 토끼는 예시예요.</p></div>
+<div class="scroll">
+<section class="sec" id="s-img"><h3>이미지</h3></section>
+<section class="sec" id="s-trace"><h3>트레이스</h3></section>
+<section class="sec" id="s-thread"><h3>실</h3></section>
+<section class="sec" id="s-cloth"><h3>바탕</h3></section>
+<section class="sec" id="s-out"><h3>복사</h3>
+<div class="grid2"><button class="btn" id="b-cpng" type="button">이미지 복사</button><button class="btn" id="b-csvg" type="button">SVG 복사</button></div>
+<button class="btn" id="b-data" type="button">도안 데이터 복사</button>
+</section>
+</div>
+<div class="foot">
+<div class="grid2"><button class="btn primary" id="b-png" type="button">PNG 저장</button><button class="btn primary" id="b-svg" type="button">SVG 저장</button></div>
+<div class="msg" id="msg" role="status"></div>
+</div>
+</aside>
+</div>
+<script>
+function StitchEngine(cv, onChange) {
+  const S = { mode: 'fill', cols: 40, threshold: 128, contrast: 0, smooth: 0, sharpen: 0, edge: 60, clean: 0, weight: 2, depth: 1, invert: false, texture: 'cotton', thread: '#ffffff', bg: '#8f1d24', cloth: 'plain', transparent: false, marks: true, blend: 'multiply', tint: 0.5, mono: false, photoScale: 1 };
+  let img = null, gray = null, W = 0, H = 0, on = null, clothImg = null, tileCache = null, tileKey = '';
+  const rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
+
+  function sample() {
+    if (!img) return;
+    W = Math.round(S.cols); H = Math.max(1, Math.round(W * img.height / img.width));
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data; gray = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) gray[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    process();
+  }
+  function blur(a, r) { if (r <= 0) return a; const o = new Float32Array(a.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H) { s += a[yy * W + xx]; n++; } } o[y * W + x] = s / n; } return o; }
+  function process() {
+    if (!gray) return;
+    let g = Float32Array.from(gray); const k = (100 + S.contrast) / 100;
+    for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, (g[i] - 128) * k + 128));
+    g = blur(g, S.smooth);
+    if (S.sharpen > 0) { const b = blur(g, 1); for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, g[i] + S.sharpen / 50 * (g[i] - b[i]))); }
+    if (S.invert) for (let i = 0; i < g.length; i++) g[i] = 255 - g[i];
+    on = new Uint8Array(W * H);
+    const fill = () => { for (let i = 0; i < g.length; i++) if (g[i] < S.threshold) on[i] = 1; };
+    const edges = () => { const p = (x, y) => g[y * W + x]; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const gx = -p(x - 1, y - 1) - 2 * p(x - 1, y) - p(x - 1, y + 1) + p(x + 1, y - 1) + 2 * p(x + 1, y) + p(x + 1, y + 1); const gy = -p(x - 1, y - 1) - 2 * p(x, y - 1) - p(x + 1, y - 1) + p(x - 1, y + 1) + 2 * p(x, y + 1) + p(x + 1, y + 1); if (Math.hypot(gx, gy) > 260 - S.edge * 2.4) on[y * W + x] = 1; } };
+    if (S.mode === 'fill') fill(); else if (S.mode === 'outline') edges(); else if (S.mode === 'both') { fill(); edges(); }
+    else { const e = Float32Array.from(g); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = e[i], nv = o < S.threshold ? 0 : 255; if (!nv) on[i] = 1; const er = o - nv; if (x + 1 < W) e[i + 1] += er * 7 / 16; if (y + 1 < H) { if (x) e[i + W - 1] += er * 3 / 16; e[i + W] += er * 5 / 16; if (x + 1 < W) e[i + W + 1] += er / 16; } } }
+    if (S.clean > 0) { const c = Uint8Array.from(on); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!c[i]) continue; let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && c[yy * W + xx]) n++; } if (n < S.clean) on[i] = 0; } }
+    draw();
+  }
+
+  // ---------- cloth textures ----------
+  function tile() {
+    const key = S.cloth + S.bg + (clothImg ? clothImg.src.length : 0);
+    if (tileCache && tileKey === key) return tileCache;
+    const T = 128, c = document.createElement('canvas'); c.width = T; c.height = T; const g = c.getContext('2d'), r = rnd(7);
+    g.fillStyle = S.bg; g.fillRect(0, 0, T, T);
+    const W9 = (fn) => { for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+    if (S.cloth === 'knit') {
+      const cw = 8, ch = 8;
+      for (let y = -ch; y < T + ch; y += ch) for (let x = 0; x < T; x += cw) {
+        for (const s of [-1, 1]) {
+          g.save(); g.translate(x + cw / 2 + s * cw * 0.24, y + ch / 2); g.rotate(s * 0.55);
+          const gr = g.createLinearGradient(0, -ch * 0.6, 0, ch * 0.6); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(0,0,0,.22)');
+          g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, cw * 0.26, ch * 0.62, 0, 0, 6.283); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.8; g.stroke(); g.restore();
+        }
+      }
+      for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.06})`; g.fillRect(r() * T, r() * T, 1, 1); }
+    } else if (S.cloth === 'fur') {
+      g.lineCap = 'round';
+      for (let i = 0; i < 1400; i++) { const x = r() * T, y = r() * T, a = (r() - 0.5) * 1.2 + Math.PI / 2, L = 3 + r() * 6, light = r() > 0.55; W9(() => { g.strokeStyle = light ? `rgba(255,255,255,${0.05 + r() * 0.1})` : `rgba(0,0,0,${0.06 + r() * 0.12})`; g.lineWidth = 0.6 + r() * 0.8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + (r() - 0.5) * 2, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }); }
+      const k = document.createElement('canvas'); k.width = T; k.height = T; const kg = k.getContext('2d'); kg.filter = 'blur(0.6px)'; kg.drawImage(c, 0, 0); g.drawImage(k, 0, 0);
+    } else if (S.cloth === 'tweed') {
+      for (let i = 0; i < 2200; i++) { const a = r() * 0.14; g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(r() * T, r() * T, 1 + r(), 1 + r()); }
+      const fl = ['rgba(255,255,255,.55)', 'rgba(20,10,10,.45)', 'rgba(217,185,112,.6)', 'rgba(159,211,199,.4)'];
+      for (let i = 0; i < 160; i++) { const x = r() * T, y = r() * T, a = r() * 3.14, L = 2 + r() * 4, col = fl[Math.floor(r() * fl.length)]; W9(() => { g.strokeStyle = col; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }); }
+      for (let y = 0; y < T; y += 4) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, y, T, 1); }
+    } else if (S.cloth === 'velvet') {
+      for (let i = 0; i < 40; i++) { const x = r() * T, y = r() * T, rad = 10 + r() * 26, light = r() > 0.5; W9(() => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, light ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }); }
+      for (let i = 0; i < 900; i++) { const x = r() * T, y = r() * T; W9(() => { g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${r() * 0.05})` : `rgba(0,0,0,${r() * 0.07})`; g.fillRect(x, y, 0.8, 2 + r() * 3); }); }
+    } else if (S.cloth === 'felt') {
+      for (let i = 0; i < 2600; i++) { const a = r() * 0.16; g.fillStyle = r() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(r() * T, r() * T, 1 + r() * 1.5, 1 + r() * 1.5); }
+    } else if (S.cloth === 'corduroy') {
+      for (let x = 0; x < T; x += 6) { const gr = g.createLinearGradient(x, 0, x + 6, 0); gr.addColorStop(0, 'rgba(0,0,0,.22)'); gr.addColorStop(0.5, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = gr; g.fillRect(x, 0, 6, T); }
+    }
+    tileCache = c; tileKey = key; return c;
+  }
+  function background(ctx, w, h, ox, oy, c) {
+    ctx.fillStyle = S.bg; ctx.fillRect(0, 0, w, h);
+    if (S.cloth === 'custom' && clothImg) {
+      const sc = Math.max(w / clothImg.width, h / clothImg.height) * S.photoScale, iw = clothImg.width * sc, ih = clothImg.height * sc;
+      ctx.save(); if (S.mono) ctx.filter = 'grayscale(1)';
+      ctx.drawImage(clothImg, (w - iw) / 2, (h - ih) / 2, iw, ih); ctx.restore();
+      if (S.blend !== 'none' && S.tint > 0) { ctx.save(); ctx.globalCompositeOperation = S.blend; ctx.globalAlpha = S.tint; ctx.fillStyle = S.bg; ctx.fillRect(0, 0, w, h); ctx.restore(); }
+      return;
+    }
+    if (S.cloth !== 'plain' && S.cloth !== 'aida') { ctx.fillStyle = ctx.createPattern(tile(), 'repeat'); ctx.fillRect(0, 0, w, h); }
+    if (S.cloth === 'aida') {
+      const x0 = ox - Math.ceil(ox / c) * c, y0 = oy - Math.ceil(oy / c) * c;
+      ctx.fillStyle = 'rgba(255,255,255,.08)';
+      for (let y = y0; y < h; y += c) for (let x = x0; x < w; x += c) ctx.fillRect(x + c * 0.14, y + c * 0.14, c * 0.72, c * 0.72);
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      const rr = Math.max(0.6, c * 0.09);
+      for (let y = y0; y <= h + c; y += c) for (let x = x0; x <= w + c; x += c) { ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.283); ctx.fill(); }
+    }
+  }
+  function stitch(ctx, x, y, c) {
+    const w = S.weight * c / 10, ins = c * 0.1, ends = [[x + ins, y + ins, x + c - ins, y + c - ins], [x + c - ins, y + ins, x + ins, y + c - ins]];
+    const line = (a, b, cx, cy, lw, st) => { ctx.lineWidth = lw; ctx.strokeStyle = st; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(cx, cy); ctx.stroke(); };
+    for (const [a, b, cx, cy] of ends) {
+      if (S.depth > 0 && S.texture !== 'wool') line(a, b + S.depth * c / 12, cx, cy + S.depth * c / 12, w, 'rgba(0,0,0,.3)');
+      if (S.texture === 'cotton') line(a, b, cx, cy, w, S.thread);
+      else if (S.texture === 'twist') { const L = Math.hypot(cx - a, cy - b), o = w * 0.28, nx = (cy - b) / L * o, ny = -(cx - a) / L * o; line(a + nx, b + ny, cx + nx, cy + ny, w * 0.55, S.thread); line(a - nx, b - ny, cx - nx, cy - ny, w * 0.55, S.thread); }
+      else if (S.texture === 'wool') { ctx.shadowColor = S.thread; ctx.shadowBlur = w * 1.2; line(a, b, cx, cy, w * 1.35, S.thread); ctx.shadowBlur = 0; }
+      else if (S.texture === 'silk') { line(a, b, cx, cy, w, S.thread); line(a, b - w * 0.12, cx, cy - w * 0.12, w * 0.3, 'rgba(255,255,255,.55)'); }
+      else { const gr = ctx.createLinearGradient(a, b, cx, cy); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.45, S.thread); gr.addColorStop(1, 'rgba(0,0,0,.6)'); line(a, b, cx, cy, w, S.thread); line(a, b, cx, cy, w, gr); }
+    }
+  }
+  function stitches(ctx, c, ox, oy) { ctx.lineCap = 'round'; let n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on[y * W + x]) { stitch(ctx, ox + x * c, oy + y * c, c); n++; } return n; }
+
+  let box = { ox: 0, oy: 0, c: 1, w: 0, h: 0 }, count = 0;
+  function draw() {
+    if (!on) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const pad = Math.min(72, r.width * 0.12);
+    const c = Math.max(2, Math.min((r.width - pad * 2) / W, (r.height - pad * 2) / H));
+    const ox = (r.width - W * c) / 2, oy = (r.height - H * c) / 2;
+    background(ctx, r.width, r.height, ox, oy, c);
+    count = stitches(ctx, c, ox, oy);
+    box = { ox, oy, c, w: W * c, h: H * c };
+    if (onChange) onChange({ W, H, count, box, S });
+  }
+  const isLight = (hex) => { const c = hex.replace('#', ''); const n = parseInt(c.length === 3 ? c.split('').map((x) => x + x).join('') : c, 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) > 150; };
+  function countOn() { let n = 0; for (let i = 0; i < W * H; i++) if (on[i]) n++; return n; }
+  function captions() {
+    return [[`CROSS-STITCH`, `STUDIO`], [`${W} × ${H}`, `${countOn().toLocaleString('en-US')} STITCHES`], [`${S.texture.toUpperCase()} THREAD`, `${S.cloth.toUpperCase()} CLOTH`], [S.thread.toUpperCase(), `ON ${S.bg.toUpperCase()}`]];
+  }
+  // frame geometry in units of one stitch cell (10 = one cell in SVG units)
+  function frame(c) {
+    const M = S.marks ? Math.round(Math.max(7, Math.min(W, H) * 0.22)) * c : 0;
+    return { M, pad: c * 1.2, cs: Math.max(c * 1.4, M * 0.16), lw: Math.max(1, M * 0.016), fs: Math.max(8, M * 0.105), edge: M * 0.16 };
+  }
+  function exportCanvas(scale) {
+    const c = 10 * scale, F = frame(c), k = document.createElement('canvas');
+    k.width = W * c + F.M * 2; k.height = H * c + F.M * 2; const ctx = k.getContext('2d');
+    if (!S.transparent) background(ctx, k.width, k.height, F.M, F.M, c);
+    stitches(ctx, c, F.M, F.M);
+    if (S.marks) {
+      const ink = S.transparent ? '#141414' : (isLight(S.bg) ? '#141414' : '#ffffff');
+      ctx.fillStyle = ink;
+      const x0 = F.M - F.pad, x1 = F.M + W * c + F.pad, y0 = F.M - F.pad, y1 = F.M + H * c + F.pad;
+      [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(([x, y]) => { ctx.fillRect(x - F.cs / 2, y - F.lw / 2, F.cs, F.lw); ctx.fillRect(x - F.lw / 2, y - F.cs / 2, F.lw, F.cs); });
+      ctx.globalAlpha = 0.85; ctx.font = `500 ${F.fs}px ui-monospace, "SF Mono", Menlo, monospace`;
+      const lh = F.fs * 1.25, cap = captions(), e = F.edge;
+      const put = (lines, x, y, align, base) => { ctx.textAlign = align; ctx.textBaseline = 'top'; lines.forEach((t, i) => ctx.fillText(t, x, base === 'top' ? y + i * lh : y - (lines.length - i) * lh)); };
+      put(cap[0], e, e, 'left', 'top'); put(cap[1], k.width - e, e, 'right', 'top');
+      put(cap[2], e, k.height - e, 'left', 'bottom'); put(cap[3], k.width - e, k.height - e, 'right', 'bottom');
+      ctx.globalAlpha = 1;
+    }
+    return k;
+  }
+  function svgText() {
+    const t = S.texture, col = S.thread, wt = S.weight;
+    const sh = S.depth > 0 && t !== 'wool' ? `<path d="M1 ${1 + S.depth * .8}L9 ${9 + S.depth * .8}M9 ${1 + S.depth * .8}L1 ${9 + S.depth * .8}" stroke="#000" stroke-opacity=".3" stroke-width="${wt}"/>` : '';
+    const body = { cotton: `<path d="M1 1L9 9M9 1L1 9" stroke="${col}" stroke-width="${wt}"/>`, twist: `<path d="M1.5 .6L9.4 8.5M.6 1.5L8.5 9.4M8.5 .6L.6 8.5M9.4 1.5L1.5 9.4" stroke="${col}" stroke-width="${wt * .55}"/>`, wool: `<path d="M1 1L9 9M9 1L1 9" stroke="${col}" stroke-width="${wt * 1.35}" filter="url(#soft)"/>`, silk: `<path d="M1 1L9 9M9 1L1 9" stroke="${col}" stroke-width="${wt}"/><path d="M1 .8L9 8.8M9 .8L1 8.8" stroke="#fff" stroke-opacity=".55" stroke-width="${wt * .3}"/>`, metal: `<path d="M1 1L9 9M9 1L1 9" stroke="${col}" stroke-width="${wt}"/><path d="M1 1L9 9M9 1L1 9" stroke="url(#mg)" stroke-width="${wt}"/>` }[t];
+    const F = frame(10), M = F.M, TW = W * 10 + M * 2, TH = H * 10 + M * 2;
+    let uses = ''; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on[y * W + x]) uses += `<use href="#s" x="${M + x * 10}" y="${M + y * 10}"/>`;
+    let bg = '';
+    if (!S.transparent) {
+      bg = `<rect width="100%" height="100%" fill="${S.bg}"/>`;
+      if (S.cloth !== 'plain') { const k = document.createElement('canvas'); k.width = TW * 2; k.height = TH * 2; background(k.getContext('2d'), k.width, k.height, M * 2, M * 2, 20); bg = `<image href="${k.toDataURL('image/png')}" width="${TW}" height="${TH}"/>`; }
+    }
+    let marks = '';
+    if (S.marks) {
+      const ink = S.transparent ? '#141414' : (isLight(S.bg) ? '#141414' : '#ffffff');
+      const x0 = M - F.pad, x1 = M + W * 10 + F.pad, y0 = M - F.pad, y1 = M + H * 10 + F.pad, h2 = F.cs / 2;
+      const d = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => `M${x - h2} ${y}H${x + h2}M${x} ${y - h2}V${y + h2}`).join('');
+      const cap = captions(), lh = F.fs * 1.25, e = F.edge;
+      const tx = (lines, x, y, anchor, top) => lines.map((t, i) => `<text x="${x}" y="${top ? y + F.fs * .85 + i * lh : y - (lines.length - 1 - i) * lh - F.fs * .2}" text-anchor="${anchor}">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`).join('');
+      marks = `<path d="${d}" stroke="${ink}" stroke-width="${F.lw}" fill="none"/><g fill="${ink}" fill-opacity=".85" font-family="ui-monospace, SF Mono, Menlo, monospace" font-weight="500" font-size="${F.fs}">${tx(cap[0], e, e, 'start', 1)}${tx(cap[1], TW - e, e, 'end', 1)}${tx(cap[2], e, TH - e, 'start', 0)}${tx(cap[3], TW - e, TH - e, 'end', 0)}</g>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TW} ${TH}" width="${TW}" height="${TH}"><defs><filter id="soft"><feGaussianBlur stdDeviation=".35"/></filter><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${col}"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient><g id="s" fill="none" stroke-linecap="round">${sh}${body}</g></defs>${bg}${uses}${marks}</svg>`;
+  }
+  function patternData() { const rows = []; for (let y = 0; y < H; y++) { let r = ''; for (let x = 0; x < W; x++) r += on[y * W + x] ? 'x' : '.'; rows.push((r.match(/\.+|x+/g) || []).map((q) => q.length + q[0]).join('')); } return JSON.stringify({ cols: W, map: rows.join('|') }); }
+  function readImage(file, cb) { if (!file || !file.type.startsWith('image/')) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => cb(im); im.src = fr.result; }; fr.readAsDataURL(file); }
+
+  // demo: seated rabbit
+  const DEMO = '10.3x7.1x|10.1x1.2x5.3x|10.1x1.2x4.4x|10.1x1.2x3.4x|9.2x1.2x2.5x|9.2x1.2x2.4x|9.2x1.2x1.5x|9.2x1.7x|7.6x1.5x|5.13x|3.14x|3.13x|2.4x1.8x|2.4x1.8x|1.14x|15x|22x|1.23x|4.21x|5.15x1.5x|5.11x4.1x2.4x|5.10x2.11x|4.10x2.12x|4.9x2.14x|4.9x1.15x|4.9x1.15x|4.7x3.16x|5.6x2.18x|5.6x3.18x|5.6x3.18x|6.5x1.19x|7.4x1.18x|8.4x1.14x|10.2x1.13x|5.5x1.1x1.13x|4.7x1.16x|5.5x2.16x|16.8x';
+  const rows = DEMO.split('|').map((r) => r.replace(/(\d+)([.x])/g, (m, n, ch) => ch.repeat(+n)));
+  const dc = document.createElement('canvas'); dc.width = 400; dc.height = (rows.length + 6) * 10;
+  const dg = dc.getContext('2d'); dg.fillStyle = '#fff'; dg.fillRect(0, 0, dc.width, dc.height); dg.fillStyle = '#000';
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'x') dg.fillRect((x + 4) * 10, (y + 3) * 10, 10, 10); }));
+  const di = new Image(); di.onload = () => { img = di; sample(); }; di.src = dc.toDataURL();
+
+  return {
+    S,
+    set(k, v) { S[k] = v; if (k === 'cols') sample(); else if (['threshold', 'contrast', 'smooth', 'sharpen', 'edge', 'clean', 'mode', 'invert'].includes(k)) process(); else draw(); },
+    loadFile(f, cb) { readImage(f, (im) => { img = im; sample(); if (cb) cb(im); }); },
+    loadCloth(f, cb) { readImage(f, (im) => { clothImg = im; S.cloth = 'custom'; tileCache = null; draw(); if (cb) cb(im); }); },
+    resetImage() { img = di; sample(); },
+    draw, exportCanvas, svgText, patternData,
+    get ready() { return !!on; }
+  };
+}
+
+const UI = (() => {
+  const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function slider(parent, o) {
+    const el = h(`<label class="fs"><span class="fill"></span><span class="lab">${o.label}</span><span class="val"></span><input type="range" min="${o.min}" max="${o.max}" step="${o.step}" value="${o.value}" aria-label="${o.label}"></label>`);
+    const inp = el.querySelector('input'), val = el.querySelector('.val');
+    const upd = () => { const v = parseFloat(inp.value); el.style.setProperty('--t', (v - o.min) / (o.max - o.min)); val.textContent = (Number.isInteger(o.step) ? v : v.toFixed(1)) + (o.unit || ''); };
+    inp.addEventListener('input', () => { upd(); o.onInput(parseFloat(inp.value)); });
+    upd(); parent.appendChild(el); return el;
+  }
+  function seg(parent, opts, value, onPick) {
+    const el = h(`<div class="seg" role="group">${opts.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === value}">${l}</button>`).join('')}</div>`);
+    el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
+    parent.appendChild(el); return el;
+  }
+  function colorRow(parent, label, value, presets, onChange, square) {
+    const el = h(`<div class="crow"><span class="clab">${label}</span><div class="cline"><label class="pickbig" title="${label} 직접 고르기"><input type="color" value="${value}" aria-label="${label} 직접 고르기"></label>${presets.map((c) => `<button type="button" class="dot${square ? ' sq' : ''}" style="background:${c}" data-c="${c}" aria-label="${label} ${c}" aria-pressed="${c === value}"></button>`).join('')}</div></div>`);
+    const inp = el.querySelector('input'), pick = el.querySelector('.pickbig');
+    const set = (c) => { inp.value = c; pick.style.background = c; el.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === c.toLowerCase())); onChange(c); };
+    pick.style.background = value;
+    el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d) set(d.dataset.c); });
+    inp.addEventListener('input', () => set(inp.value));
+    parent.appendChild(el); return el;
+  }
+  function toggleRow(parent, label, value, onChange) {
+    const el = h(`<label class="row"><span>${label}</span><span class="toggle"><input type="checkbox" ${value ? 'checked' : ''}><i></i></span></label>`);
+    el.querySelector('input').addEventListener('change', (e) => onChange(e.target.checked));
+    parent.appendChild(el); return el;
+  }
+  const PLUS = '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="14" cy="14" r="12"/><path d="M14 8v12M8 14h12"/></svg>';
+  const X = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  function dropzone(parent, o) {
+    const wrap = h(`<div class="sec"></div>`);
+    const zone = h(`<label class="drop">${PLUS}<b>${o.title}</b><small>${o.hint}</small><input type="file" accept="image/*" aria-label="${o.title}"></label>`);
+    const chip = h(`<div class="chipfile"><img alt=""><div><span class="n"></span><small class="s"></small></div><button type="button" aria-label="지우기">${X}</button></div>`);
+    const inp = zone.querySelector('input');
+    const take = (f) => { if (!f || !f.type.startsWith('image/')) return; o.onFile(f, (im) => { chip.querySelector('img').src = im.src; chip.querySelector('.n').textContent = f.name; chip.querySelector('.s').textContent = `${(f.type.split('/')[1] || '').toUpperCase()} · ${(f.size / 1024 / 1024).toFixed(2)} MB · ${im.width}×${im.height}`; chip.classList.add('show'); zone.hidden = true; }); };
+    inp.addEventListener('change', () => take(inp.files[0]));
+    ['dragover', 'dragenter'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('over')));
+    zone.addEventListener('drop', (e) => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+    chip.querySelector('button').addEventListener('click', () => { chip.classList.remove('show'); zone.hidden = false; inp.value = ''; if (o.onClear) o.onClear(); });
+    wrap.append(zone, chip); parent.appendChild(wrap);
+    return { take };
+  }
+  function exporter(E, msg) {
+    let dl = null;
+    if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => { dl = d; }).catch(() => {});
+    const say = (t) => { msg.textContent = t; };
+    async function save(name, blob) {
+      if (dl) { try { await dl.save({ filename: name, data: blob }); say(name + ' 저장했어요.'); } catch (e) { say(e && e.code === 'declined' ? '저장을 취소했어요.' : '이 화면에서는 저장할 수 없어요.'); } return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say(name + ' 저장을 시작했어요.');
+    }
+    const copyText = async (t, ok) => { try { await navigator.clipboard.writeText(t); say(ok); } catch (e) { say('복사가 막혀 있어요. 저장 버튼을 써 주세요.'); } };
+    return {
+      png: () => E.ready && E.exportCanvas(4).toBlob((b) => save('cross-stitch.png', b), 'image/png'),
+      svg: () => E.ready && save('cross-stitch.svg', new Blob([E.svgText()], { type: 'image/svg+xml' })),
+      copyPng: () => E.ready && E.exportCanvas(3).toBlob(async (b) => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); say('이미지를 복사했어요.'); } catch (e) { say('이 브라우저에선 이미지 복사가 막혀 있어요. PNG 저장을 써 주세요.'); } }, 'image/png'),
+      copySvg: () => E.ready && copyText(E.svgText(), 'SVG 코드를 복사했어요.'),
+      copyData: () => E.ready && copyText(E.patternData(), '도안 데이터를 복사했어요.')
+    };
+  }
+  const MODES = [['fill', '실루엣'], ['outline', '윤곽선'], ['both', '채우기+윤곽'], ['dither', '점묘']];
+  const TEX = [['cotton', '면사'], ['twist', '꼬임'], ['wool', '울'], ['silk', '실크']];
+  const CLOTH = [['plain', '단색'], ['knit', '니트'], ['fur', '털'], ['tweed', '트위드'], ['velvet', '벨벳'], ['felt', '펠트'], ['corduroy', '코듀로이'], ['aida', '아이다']];
+  const TSW = ['#ffffff', '#f0e6d5', '#d9c49a', '#c9a04e', '#be1a32', '#8f1d24', '#2e4a30', '#161c36'];
+  const BSW = ['#8f1d24', '#be1a32', '#5a1014', '#f0e6d5', '#adc6e4', '#2e4a30', '#161c36'];
+  const TRACE = [['cols', '해상도', 16, 160, 1, '칸'], ['threshold', '밝기 기준', 10, 250, 1, ''], ['contrast', '대비', -60, 150, 5, '%'], ['sharpen', '선명하게', 0, 100, 5, ''], ['smooth', '부드럽게', 0, 3, 1, ''], ['clean', '잡티 정리', 0, 4, 1, '']];
+  const EDGE = ['edge', '윤곽 민감도', 0, 100, 1, ''];
+  const THREAD = [['weight', '실 굵기', 0.6, 4, 0.1, ''], ['depth', '입체감', 0, 3, 0.5, '']];
+  const BLEND = [['none', '원본'], ['multiply', '곱하기'], ['overlay', '오버레이'], ['soft-light', '소프트'], ['screen', '스크린']];
+  function photoControls(parent, E) {
+    const box = h('<div class="sec photo" hidden><span class="clab" style="padding:0 2px">사진 위에 바탕색 입히기</span></div>');
+    seg(box, BLEND, E.S.blend, (k) => E.set('blend', k)).classList.add('one');
+    slider(box, { label: '색 입히기 강도', min: 0, max: 100, step: 5, unit: '%', value: E.S.tint * 100, onInput: (v) => E.set('tint', v / 100) });
+    slider(box, { label: '사진 확대', min: 100, max: 300, step: 10, unit: '%', value: 100, onInput: (v) => E.set('photoScale', v / 100) });
+    toggleRow(box, '사진을 흑백으로', E.S.mono, (v) => E.set('mono', v));
+    parent.appendChild(box); return box;
+  }
+  function overlay(stage, info) {
+    stage.querySelectorAll('.cross,.cap').forEach((n) => n.remove());
+    const { box, W, H, count, S } = info, pad = 12;
+    const light = (() => { const c = S.bg.replace('#', ''); const n = parseInt(c.length === 3 ? c.split('').map((x) => x + x).join('') : c, 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) > 150; })();
+    stage.style.setProperty('--crossc', light ? '#141414' : '#ffffff'); stage.style.setProperty('--capc', light ? '#141414' : '#ffffff');
+    [[box.ox - pad - 9, box.oy - pad - 9], [box.ox + box.w + pad - 9, box.oy - pad - 9], [box.ox - pad - 9, box.oy + box.h + pad - 9], [box.ox + box.w + pad - 9, box.oy + box.h + pad - 9]].forEach(([x, y]) => { const c = h('<i class="cross" aria-hidden="true"></i>'); c.style.left = x + 'px'; c.style.top = y + 'px'; stage.appendChild(c); });
+    const caps = [['left:16px;top:14px', 'Cross-stitch<br>studio'], ['right:16px;top:14px;text-align:right', `${W} × ${H}<br>${count.toLocaleString()} stitches`], ['left:16px;bottom:14px', `${esc(S.texture)} thread<br>${esc(S.cloth)} cloth`], ['right:16px;bottom:14px;text-align:right', `${esc(S.thread)}<br>on ${esc(S.bg)}`]];
+    caps.forEach(([st, t]) => { const c = h(`<span class="cap" aria-hidden="true" style="${st}">${t}</span>`); stage.appendChild(c); });
+  }
+  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
+})();
+
+{
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const E = StitchEngine($('cv'), (info) => UI.overlay(stage, info));
+const S = E.S;
+UI.dropzone($('s-img'), { title: '이미지를 끌어다 놓거나 눌러서 고르기', hint: 'JPG · PNG · WEBP · 흑백 실루엣이 가장 잘 나와요', onFile: (f, cb) => E.loadFile(f, cb), onClear: () => E.resetImage() });
+const trace = $('s-trace');
+UI.seg(trace, UI.MODES, S.mode, (k) => { E.set('mode', k); buildTrace(); });
+const tbox = document.createElement('div'); tbox.className = 'sec'; trace.appendChild(tbox);
+function buildTrace() {
+  tbox.innerHTML = '';
+  const list = UI.TRACE.slice(); if (S.mode === 'outline' || S.mode === 'both') list.splice(2, 0, UI.EDGE);
+  list.forEach(([k, l, mn, mx, st, u]) => UI.slider(tbox, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
+  UI.toggleRow(tbox, '반전 (밝은 부분을 바느질)', S.invert, (v) => E.set('invert', v));
+}
+buildTrace();
+const th = $('s-thread');
+UI.seg(th, UI.TEX, S.texture, (k) => E.set('texture', k));
+UI.colorRow(th, '실 색', S.thread, UI.TSW, (c) => E.set('thread', c));
+UI.THREAD.forEach(([k, l, mn, mx, st, u]) => UI.slider(th, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
+const cl = $('s-cloth');
+const clothSeg = UI.seg(cl, UI.CLOTH.concat([['custom', '업로드']]), S.cloth, (k) => { if (k === 'custom') { if (photo.hidden) { const d = cl.querySelector('.drop'); d.hidden = false; d.querySelector('input').click(); } else E.set('cloth', 'custom'); return; } photo.hidden = true; E.set('cloth', k); });
+UI.colorRow(cl, '바탕 색', S.bg, UI.BSW, (c) => E.set('bg', c), true);
+UI.dropzone(cl, { title: '원단·배경 사진 올리기', hint: '한 장으로 크게 깔고, 바탕색을 오버레이로 입혀요', onFile: (f, cb) => E.loadCloth(f, (im) => { clothSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === 'custom')); photo.hidden = false; cb(im); }), onClear: () => { E.set('cloth', 'plain'); photo.hidden = true; clothSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === 'plain')); } });
+const photo = UI.photoControls(cl, E);
+UI.toggleRow(cl, '내보낼 때 바탕 투명', S.transparent, (v) => { S.transparent = v; });
+UI.toggleRow($('s-out'), '십자 표시·캡션 함께 내보내기', S.marks, (v) => { S.marks = v; });
+const X = UI.exporter(E, $('msg'));
+$('b-png').onclick = X.png; $('b-svg').onclick = X.svg; $('b-cpng').onclick = X.copyPng; $('b-csvg').onclick = X.copySvg; $('b-data').onclick = X.copyData;
+['dragover', 'dragenter'].forEach((ev) => stage.addEventListener(ev, (e) => { e.preventDefault(); stage.classList.add('over'); }));
+stage.addEventListener('dragleave', () => stage.classList.remove('over'));
+stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('over'); E.loadFile(e.dataTransfer.files[0]); });
+const ro = new ResizeObserver(() => E.draw()); ro.observe(stage);
+}
+</script>
+
+</body></html>
