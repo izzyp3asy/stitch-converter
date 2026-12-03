@@ -98,15 +98,28 @@ button{font:inherit;color:inherit}
 .mseg{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--fillc)}
 .mseg button,.gdir button{border:0;background:transparent;color:var(--mute);font:500 12px/1 Inter,system-ui,sans-serif;padding:7px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .mseg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.picks{display:flex;gap:4px;flex:none}
+.picks{display:flex;gap:2px;flex:none}
 .bgc .pb{display:none}
-.bgc.isgrad .pa,.bgc.isgrad .pb{display:block;width:36px}
-.bgc.isgrad .pickbig.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.bgc.isgrad .pa,.bgc.isgrad .pb{display:block;width:30px}
+.bgc.isgrad .pa{border-radius:12px 4px 4px 12px}.bgc.isgrad .pb{border-radius:4px 12px 12px 4px}
+.bgc.isgrad .pickbig input{pointer-events:none}
+.bgc.isgrad .pickbig.on input{pointer-events:auto}
+.bgc.isgrad .pickbig.on{box-shadow:inset 0 0 0 2.5px #fff,inset 0 0 0 3.5px rgba(0,0,0,.3)}
 .gdir{display:none;gap:6px}
 .bgc.isgrad .gdir{display:flex}
 .gdir button{flex:1;min-height:36px;font-size:15px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px}
 .gdir button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .mseg button:focus-visible,.gdir button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gh{position:absolute;inset:0;pointer-events:none}
+.ghl{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ghl line{stroke:#fff;stroke-width:1.5;stroke-linecap:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.stage{user-select:none;-webkit-user-select:none}
+.ghp{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.35);cursor:grab;pointer-events:auto;touch-action:none;padding:0}
+.ghp::before{content:"";position:absolute;inset:-10px;border-radius:50%}
+.ghp.drag{cursor:grabbing;transform:scale(1.15)}
+.ghp:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ghint{display:none;font-size:11.5px;color:var(--mute);margin:0 2px}
+.bgc.isgrad .ghint{display:block}
 
 html,body{height:100%;overflow:hidden}
 body{display:flex}
@@ -144,7 +157,7 @@ body{display:flex}
 </div>
 <script>
 function StitchEngine(cv, onChange) {
-  const S = { mode: 'fill', cols: 40, threshold: 128, contrast: 0, smooth: 0, sharpen: 0, edge: 60, clean: 0, weight: 2, depth: 1, invert: false, texture: 'cotton', thread: '#ffffff', bg: '#8f1d24', cloth: 'plain', transparent: false, marks: true, method: 'auto', solid: false, grad: false, bg2: '#5a1014', gdir: 'down', blend: 'multiply', tint: 0.5, mono: false, photoScale: 1 };
+  const S = { mode: 'fill', cols: 40, threshold: 128, contrast: 0, smooth: 0, sharpen: 0, edge: 60, clean: 0, weight: 2, depth: 1, invert: false, texture: 'cotton', thread: '#ffffff', bg: '#8f1d24', cloth: 'plain', transparent: false, marks: true, method: 'auto', solid: false, grad: false, bg2: '#5a1014', gdir: 'down', gx1: 0.5, gy1: 0, gx2: 0.5, gy2: 1, blend: 'multiply', tint: 0.5, mono: false, photoScale: 1 };
   let img = null, gray = null, W = 0, H = 0, on = null, clothImg = null, tileCache = null, tileKey = '';
   const rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
 
@@ -256,7 +269,8 @@ function StitchEngine(cv, onChange) {
     // second colour drawn on its own layer, faded in along the gradient, so cloth textures keep working
     const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d');
     bgOne(g, w, h, ox, oy, c, S.bg2);
-    const gr = S.gdir === 'radial' ? g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2) : S.gdir === 'diag' ? g.createLinearGradient(0, 0, w, h) : g.createLinearGradient(0, 0, 0, h);
+    const x1 = S.gx1 * w, y1 = S.gy1 * h, x2 = S.gx2 * w, y2 = S.gy2 * h;
+    const gr = S.gdir === 'radial' ? g.createRadialGradient(x1, y1, 0, x1, y1, Math.max(1, Math.hypot(x2 - x1, y2 - y1))) : g.createLinearGradient(x1, y1, x2, y2);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = gr; g.fillRect(0, 0, w, h);
     ctx.drawImage(k, 0, 0);
@@ -307,7 +321,7 @@ function StitchEngine(cv, onChange) {
     background(ctx, r.width, r.height, ox, oy, c);
     count = stitches(ctx, c, ox, oy);
     box = { ox, oy, c, w: W * c, h: H * c };
-    if (onChange) onChange({ W, H, count, box, S });
+    if (onChange) onChange({ W, H, count, box, S, redraw: draw });
   }
   const isLight = (hex) => { const c = hex.replace('#', ''); const n = parseInt(c.length === 3 ? c.split('').map((x) => x + x).join('') : c, 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) > 150; };
   function countOn() { let n = 0; for (let i = 0; i < W * H; i++) if (on[i]) n++; return n; }
@@ -404,10 +418,10 @@ const UI = (() => {
   }
   // background colour: solid or two-colour gradient, picked in one card
   function bgColor(parent, E, presets) {
-    const S = E.S, dirs = [['down', '↓', '위에서 아래로'], ['diag', '↘', '대각선'], ['radial', '◎', '가운데에서 밖으로']];
+    const S = E.S, dirs = [['down', '↓', '위에서 아래로'], ['diag', '↘', '대각선'], ['radial', '◎', '가운데에서 밖으로']], PRE = { down: [0.5, 0, 0.5, 1], diag: [0, 0, 1, 1], radial: [0.5, 0.5, 0.92, 0.92] };
     const el = h(`<div class="crow bgc"><div class="chead"><span class="clab">바탕 색</span><div class="mseg" role="group" aria-label="바탕 칠하기"><button type="button" data-m="solid">단색</button><button type="button" data-m="grad">그라디언트</button></div></div>
       <div class="cline"><div class="picks"><label class="pickbig pa" title="첫 번째 색"><input type="color" aria-label="바탕 첫 번째 색"></label><label class="pickbig pb" title="두 번째 색"><input type="color" aria-label="바탕 두 번째 색"></label></div>${presets.map((c) => `<button type="button" class="dot sq" style="background:${c}" data-c="${c}" aria-label="바탕 색 ${c}"></button>`).join('')}</div>
-      <div class="gdir" role="group" aria-label="그라디언트 방향">${dirs.map(([k, s, l]) => `<button type="button" data-d="${k}" aria-label="${l}" title="${l}">${s}</button>`).join('')}</div></div>`);
+      <div class="gdir" role="group" aria-label="그라디언트 방향">${dirs.map(([k, s, l]) => `<button type="button" data-d="${k}" aria-label="${l}" title="${l}">${s}</button>`).join('')}</div><small class="ghint">칸을 눌러 고르고, 한 번 더 누르면 전체 색. 미리보기의 두 점을 끌어 위치를 정해요</small></div>`);
     let target = 'bg';
     const pa = el.querySelector('.pa'), pb = el.querySelector('.pb'), ia = pa.querySelector('input'), ib = pb.querySelector('input');
     const paint = () => {
@@ -421,7 +435,7 @@ const UI = (() => {
     };
     const setC = (c) => { const k = S.grad ? target : 'bg'; E.set(k, c); paint(); };
     el.querySelector('.mseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; target = 'bg'; E.set('grad', b.dataset.m === 'grad'); paint(); });
-    el.querySelector('.gdir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; E.set('gdir', b.dataset.d); paint(); });
+    el.querySelector('.gdir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; [S.gx1, S.gy1, S.gx2, S.gy2] = PRE[b.dataset.d]; E.set('gdir', b.dataset.d); paint(); });
     pa.addEventListener('click', () => { target = 'bg'; paint(); }); pb.addEventListener('click', () => { target = 'bg2'; paint(); });
     ia.addEventListener('input', () => { target = 'bg'; setC(ia.value); }); ib.addEventListener('input', () => { target = 'bg2'; setC(ib.value); });
     el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d) setC(d.dataset.c); });
@@ -501,6 +515,29 @@ const UI = (() => {
     [[box.ox - pad - 9, box.oy - pad - 9], [box.ox + box.w + pad - 9, box.oy - pad - 9], [box.ox - pad - 9, box.oy + box.h + pad - 9], [box.ox + box.w + pad - 9, box.oy + box.h + pad - 9]].forEach(([x, y]) => { const c = h('<i class="cross" aria-hidden="true"></i>'); c.style.left = x + 'px'; c.style.top = y + 'px'; stage.appendChild(c); });
     const caps = [['left:16px;top:14px', 'Cross-stitch<br>studio'], ['right:16px;top:14px;text-align:right', `${W} × ${H}<br>${count.toLocaleString()} stitches`], ['left:16px;bottom:14px', `${esc(S.texture)} thread<br>${esc(S.cloth)} cloth`], ['right:16px;bottom:14px;text-align:right', `${esc(S.thread)}<br>on ${esc(S.bg)}${S.grad ? ' → ' + esc(S.bg2) : ''}`]];
     caps.forEach(([st, t]) => { const c = h(`<span class="cap" aria-hidden="true" style="${st}">${t}</span>`); stage.appendChild(c); });
+    gradHandles(stage, info);
+  }
+  // draggable start / end points for the gradient, kept between redraws so a drag isn't interrupted
+  function gradHandles(stage, info) {
+    const S = info.S; let gh = stage.querySelector('.gh');
+    if (!S.grad) { if (gh) gh.remove(); return; }
+    if (!gh) {
+      gh = h(`<div class="gh"><svg class="ghl" aria-hidden="true"><line></line></svg><button type="button" class="ghp" data-k="1" aria-label="그라디언트 시작점 (화살표 키로 이동)"></button><button type="button" class="ghp" data-k="2" aria-label="그라디언트 끝점 (화살표 키로 이동)"></button></div>`);
+      stage.appendChild(gh);
+      gh.querySelectorAll('.ghp').forEach((p) => {
+        const k = p.dataset.k, move = (nx, ny) => { S['gx' + k] = Math.max(0, Math.min(1, nx)); S['gy' + k] = Math.max(0, Math.min(1, ny)); gh._info.redraw(); };
+        p.addEventListener('pointerdown', (e) => { e.preventDefault(); p.setPointerCapture(e.pointerId); p.classList.add('drag'); });
+        p.addEventListener('pointermove', (e) => { if (!p.hasPointerCapture(e.pointerId)) return; const r = stage.getBoundingClientRect(); move((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); });
+        p.addEventListener('pointerup', () => p.classList.remove('drag'));
+        p.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return; e.preventDefault(); move(S['gx' + k] + d[0] * 0.02, S['gy' + k] + d[1] * 0.02); });
+      });
+    }
+    gh._info = info;
+    const r = stage.getBoundingClientRect(), [a, b] = gh.querySelectorAll('.ghp'), ln = gh.querySelector('line');
+    const cl = (v, m) => Math.max(14, Math.min(m - 14, v)), pts = [[cl(S.gx1 * r.width, r.width), cl(S.gy1 * r.height, r.height)], [cl(S.gx2 * r.width, r.width), cl(S.gy2 * r.height, r.height)]];
+    [a, b].forEach((p, i) => { p.style.left = pts[i][0] + 'px'; p.style.top = pts[i][1] + 'px'; p.style.background = i ? S.bg2 : S.bg; });
+    ln.setAttribute('x1', pts[0][0]); ln.setAttribute('y1', pts[0][1]); ln.setAttribute('x2', pts[1][0]); ln.setAttribute('y2', pts[1][1]);
+    ln.setAttribute('stroke-dasharray', S.gdir === 'radial' ? '2 5' : '6 5');
   }
   return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, bgColor, GDIR, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
 })();
