@@ -308,16 +308,17 @@ function StitchEngine(cv, onChange) {
   }
   function stitches(ctx, c, ox, oy) { ctx.lineCap = 'round'; let n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on[y * W + x]) { stitch(ctx, ox + x * c, oy + y * c, c); n++; } return n; }
 
-  let box = { ox: 0, oy: 0, c: 1, w: 0, h: 0 }, count = 0;
+  let box = { ox: 0, oy: 0, c: 1, w: 0, h: 0 }, count = 0, inset = 0;
   function draw() {
     if (!on) return;
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (!r.width) return;
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const pad = Math.min(72, r.width * 0.12);
-    const c = Math.max(2, Math.min((r.width - pad * 2) / W, (r.height - pad * 2) / H));
-    const ox = (r.width - W * c) / 2, oy = (r.height - H * c) / 2;
+    const pad = Math.min(72, r.width * 0.12), avail = Math.max(80, r.height - inset), pv = Math.min(pad, avail * 0.12);
+    const top = inset ? 46 : 0; // room for the captions when a sheet covers the bottom
+    const c = Math.max(2, Math.min((r.width - pad * 2) / W, (avail - top - pv * 2) / H));
+    const ox = (r.width - W * c) / 2, oy = top + (avail - top - H * c) / 2;
     background(ctx, r.width, r.height, ox, oy, c);
     count = stitches(ctx, c, ox, oy);
     box = { ox, oy, c, w: W * c, h: H * c };
@@ -391,6 +392,7 @@ function StitchEngine(cv, onChange) {
     loadFile(f, cb) { readImage(f, (im) => { img = im; sample(); if (cb) cb(im); }); },
     loadCloth(f, cb) { readImage(f, (im) => { clothImg = im; S.cloth = 'custom'; tileCache = null; draw(); if (cb) cb(im); }); },
     resetImage() { img = di; sample(); },
+    setInset(px) { if (Math.abs(px - inset) < 1) return; inset = px; draw(); },
     draw, exportCanvas, svgText, patternData,
     get ready() { return !!on; }
   };
