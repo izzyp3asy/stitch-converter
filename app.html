@@ -94,6 +94,19 @@ button{font:inherit;color:inherit}
 .tile:hover{border-color:var(--fillc)}
 .tile[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
 .tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mseg{display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--fillc)}
+.mseg button,.gdir button{border:0;background:transparent;color:var(--mute);font:500 12px/1 Inter,system-ui,sans-serif;padding:7px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.mseg button[aria-pressed=true]{background:var(--raised);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.picks{display:flex;gap:4px;flex:none}
+.bgc .pb{display:none}
+.bgc.isgrad .pa,.bgc.isgrad .pb{display:block;width:36px}
+.bgc.isgrad .pickbig.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.gdir{display:none;gap:6px}
+.bgc.isgrad .gdir{display:flex}
+.gdir button{flex:1;min-height:36px;font-size:15px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);border-radius:10px}
+.gdir button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mseg button:focus-visible,.gdir button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 :root{--bg:light-dark(#ffffff,#121212)}
@@ -389,6 +402,31 @@ const UI = (() => {
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; el.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); onPick(b.dataset.k); });
     parent.appendChild(el); return el;
   }
+  // background colour: solid or two-colour gradient, picked in one card
+  function bgColor(parent, E, presets) {
+    const S = E.S, dirs = [['down', '↓', '위에서 아래로'], ['diag', '↘', '대각선'], ['radial', '◎', '가운데에서 밖으로']];
+    const el = h(`<div class="crow bgc"><div class="chead"><span class="clab">바탕 색</span><div class="mseg" role="group" aria-label="바탕 칠하기"><button type="button" data-m="solid">단색</button><button type="button" data-m="grad">그라디언트</button></div></div>
+      <div class="cline"><div class="picks"><label class="pickbig pa" title="첫 번째 색"><input type="color" aria-label="바탕 첫 번째 색"></label><label class="pickbig pb" title="두 번째 색"><input type="color" aria-label="바탕 두 번째 색"></label></div>${presets.map((c) => `<button type="button" class="dot sq" style="background:${c}" data-c="${c}" aria-label="바탕 색 ${c}"></button>`).join('')}</div>
+      <div class="gdir" role="group" aria-label="그라디언트 방향">${dirs.map(([k, s, l]) => `<button type="button" data-d="${k}" aria-label="${l}" title="${l}">${s}</button>`).join('')}</div></div>`);
+    let target = 'bg';
+    const pa = el.querySelector('.pa'), pb = el.querySelector('.pb'), ia = pa.querySelector('input'), ib = pb.querySelector('input');
+    const paint = () => {
+      const g = S.grad; el.classList.toggle('isgrad', g);
+      el.querySelectorAll('.mseg button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.m === 'grad') === g));
+      el.querySelectorAll('.gdir button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.d === S.gdir));
+      ia.value = S.bg; ib.value = S.bg2; pa.style.background = S.bg; pb.style.background = S.bg2;
+      pa.classList.toggle('on', g && target === 'bg'); pb.classList.toggle('on', g && target === 'bg2');
+      const cur = (target === 'bg2' && g ? S.bg2 : S.bg).toLowerCase();
+      el.querySelectorAll('.dot').forEach((d) => d.setAttribute('aria-pressed', d.dataset.c.toLowerCase() === cur));
+    };
+    const setC = (c) => { const k = S.grad ? target : 'bg'; E.set(k, c); paint(); };
+    el.querySelector('.mseg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; target = 'bg'; E.set('grad', b.dataset.m === 'grad'); paint(); });
+    el.querySelector('.gdir').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; E.set('gdir', b.dataset.d); paint(); });
+    pa.addEventListener('click', () => { target = 'bg'; paint(); }); pb.addEventListener('click', () => { target = 'bg2'; paint(); });
+    ia.addEventListener('input', () => { target = 'bg'; setC(ia.value); }); ib.addEventListener('input', () => { target = 'bg2'; setC(ib.value); });
+    el.addEventListener('click', (e) => { const d = e.target.closest('.dot'); if (d) setC(d.dataset.c); });
+    paint(); parent.appendChild(el); return el;
+  }
   function colorRow(parent, label, value, presets, onChange, square) {
     const el = h(`<div class="crow"><span class="clab">${label}</span><div class="cline"><label class="pickbig" title="${label} 직접 고르기"><input type="color" value="${value}" aria-label="${label} 직접 고르기"></label>${presets.map((c) => `<button type="button" class="dot${square ? ' sq' : ''}" style="background:${c}" data-c="${c}" aria-label="${label} ${c}" aria-pressed="${c === value}"></button>`).join('')}</div></div>`);
     const inp = el.querySelector('input'), pick = el.querySelector('.pickbig');
@@ -464,7 +502,7 @@ const UI = (() => {
     const caps = [['left:16px;top:14px', 'Cross-stitch<br>studio'], ['right:16px;top:14px;text-align:right', `${W} × ${H}<br>${count.toLocaleString()} stitches`], ['left:16px;bottom:14px', `${esc(S.texture)} thread<br>${esc(S.cloth)} cloth`], ['right:16px;bottom:14px;text-align:right', `${esc(S.thread)}<br>on ${esc(S.bg)}${S.grad ? ' → ' + esc(S.bg2) : ''}`]];
     caps.forEach(([st, t]) => { const c = h(`<span class="cap" aria-hidden="true" style="${st}">${t}</span>`); stage.appendChild(c); });
   }
-  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, GDIR, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
+  return { photoControls, slider, seg, colorRow, toggleRow, dropzone, exporter, overlay, tiles, bgColor, GDIR, METHOD, MODES, TEX, CLOTH, TSW, BSW, TRACE, EDGE, THREAD };
 })();
 
 {
@@ -487,12 +525,7 @@ UI.colorRow(th, '실 색', S.thread, UI.TSW, (c) => E.set('thread', c));
 UI.THREAD.forEach(([k, l, mn, mx, st, u]) => UI.slider(th, { label: l, min: mn, max: mx, step: st, unit: u, value: S[k], onInput: (v) => E.set(k, v) }));
 const cl = P('cloth');
 const cs = UI.seg(cl, UI.CLOTH, S.cloth, (k) => { photo.hidden = true; E.set('cloth', k); });
-UI.colorRow(cl, '바탕 색', S.bg, UI.BSW, (c) => E.set('bg', c), true);
-const gbox = document.createElement('div'); gbox.className = 'sec'; gbox.hidden = !S.grad;
-UI.toggleRow(cl, '그라디언트', S.grad, (v) => { gbox.hidden = !v; E.set('grad', v); });
-cl.appendChild(gbox);
-UI.colorRow(gbox, '두 번째 색', S.bg2, UI.BSW, (c) => E.set('bg2', c), true);
-UI.seg(gbox, UI.GDIR, S.gdir, (k) => E.set('gdir', k));
+UI.bgColor(cl, E, UI.BSW);
 UI.dropzone(cl, { title: '원단·배경 사진 올리기', hint: '한 장으로 크게 깔고 바탕색을 오버레이로 입혀요', onFile: (f, cb) => E.loadCloth(f, (im) => { cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); photo.hidden = false; cb(im); }), onClear: () => { E.set('cloth', 'plain'); photo.hidden = true; cs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === 'plain')); } });
 const photo = UI.photoControls(cl, E);
 UI.toggleRow(cl, '저장할 때 바탕 투명', S.transparent, (v) => { S.transparent = v; });
