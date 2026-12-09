@@ -1,6 +1,20 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>
-<title>십자수 변환기</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>사진을 십자수 도안으로 | Cross-Stitch Studio</title>
+<meta name="description" content="사진이나 그림을 십자수 도안으로 바꿔보세요. 칸 수·실·원단을 조절하고 PNG 또는 SVG로 저장할 수 있어요. 이미지 처리는 브라우저 안에서만 이루어져요.">
+<link rel="canonical" href="https://izzyp3asy.github.io/stitch-converter/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="Cross-Stitch Studio">
+<meta property="og:title" content="사진을 십자수 도안으로 | Cross-Stitch Studio">
+<meta property="og:description" content="사진이나 그림을 십자수 도안으로 바꿔보세요. 칸 수·실·원단을 조절하고 PNG 또는 SVG로 저장할 수 있어요. 이미지 처리는 브라우저 안에서만 이루어져요.">
+<meta property="og:url" content="https://izzyp3asy.github.io/stitch-converter/">
+<meta property="og:image" content="https://izzyp3asy.github.io/stitch-converter/stitch-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="검은 토끼 실루엣과 버건디 위 흰 실 십자수 도안의 전후 비교">
+<meta name="twitter:card" content="summary_large_image">
+</head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>(function(){try{var q=new URLSearchParams(location.search),v=q.get("view");if(v)sessionStorage.setItem("sc-view",v);v=v||sessionStorage.getItem("sc-view");}catch(e){}if(!/github\.io$/.test(location.hostname)||v==="app")return;if(v==="web"||matchMedia("(min-width: 1024px)").matches)location.replace("./"+location.hash);})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -168,6 +182,21 @@ body{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 .pane.on{display:flex}
 .toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:4;max-width:86%;padding:8px 14px;border-radius:999px;background:rgba(20,20,20,.82);color:#fff;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s}
 .toast.on{opacity:1}
+
+/* First-use guide, tucked away so the preview and tools still lead. */
+.quick-guide{border:1px solid var(--line);border-radius:12px;color:var(--ink);background:var(--surface)}
+.quick-guide summary{padding:9px 12px;min-height:40px;font-size:13px;font-weight:600;cursor:pointer}
+.quick-guide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.guide-body{padding:0 12px 12px;font-size:13px}
+.guide-body figure{margin:0}
+.guide-body img{display:block;width:100%;height:auto;border-radius:6px}
+.guide-body figcaption,.guide-body p{margin:5px 0 0;color:var(--mute);font-size:11px}
+.guide-body ol{display:grid;gap:5px;margin:10px 0;padding-left:22px}
+.panel .head .studio-name{display:block;margin:0 0 4px;color:var(--mute);font:10px/1.2 ui-monospace,monospace;letter-spacing:.09em}
+.panel .head h1{font-size:20px}
+#s-img .quick-guide{margin-top:3px}
+.app-guide{margin-top:9px}
+.pane[data-p="img"]:not(.on) + .app-guide{display:none}
 </style>
 <div class="app">
 <header class="bar"><div><h1>십자수 변환기</h1><small id="stat">예시 토끼</small></div>
@@ -177,6 +206,14 @@ body{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 <nav class="tabs" id="tabs"></nav>
 </div>
 <div class="pane on" data-p="img"></div>
+<div class="app-guide"><details class="quick-guide">
+  <summary>처음인가요? 사용법과 토끼 예시</summary>
+  <div class="guide-body">
+    <figure><img src="stitch-preview.png" width="1200" height="630" loading="lazy" alt="왼쪽은 검은 토끼 실루엣, 오른쪽은 흰 실로 바뀐 십자수 도안"><figcaption>토끼 예시 · 원본 → 십자수 도안</figcaption></figure>
+    <ol><li>사진이나 그림을 올려요. 배경과 피사체가 잘 구분되는 이미지가 좋아요.</li><li>도안 스타일과 칸 수를 정하고 실과 바탕을 바꿔봐요.</li><li>마음에 드는 결과를 PNG 또는 SVG로 저장해요.</li></ol>
+    <p>이미지는 서버로 보내지 않아요.</p>
+  </div>
+</details></div>
 <div class="pane" data-p="shape"></div>
 <div class="pane" data-p="thread"></div>
 <div class="pane" data-p="cloth"></div>
